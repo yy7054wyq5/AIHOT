@@ -7,6 +7,14 @@ export type { ModelPreset } from "@aihot/contracts/site-config";
 
 /** 具名的模型示例（每个要配自己的密钥）。用不上可以删掉。 */
 export const PRESETS: Record<string, ModelPreset> = {
+  // 本机的 Ollama（OpenAI 兼容入口，docker compose 和 npm 都能直连）。站点和 Ollama 在同一个 WSL（或同一台机器）时
+  // 用 http://127.0.0.1:11434/v1；只有分处两台机器才要填它的局域网地址。跑高频、低判断的步骤：预筛、聚类、聚类复核、翻译；
+  // 评分和写作留给 default（DeepSeek）。qwen3 会先想再答，reasoningTokens 给思考留出额度；
+  // 如果它思考太久拖慢排队，在 extra 里加 {"chat_template_kwargs":{"enable_thinking":false}}。
+  "ollama-qwen3-8b": {
+    service: "ollama", model: "qwen3:8b", baseUrlEnv: "OLLAMA_BASE_URL", apiKeyEnv: "OLLAMA_API_KEY",
+    reasoningTokens: 1500, jsonMode: true,
+  },
   // GLM 5.3 Flash always reasons; the lowest effort keeps short structured tasks fast.
   "glm-5.3-flash": {
     service: "zhipu", model: "glm-5.3-flash", baseUrlEnv: "ZHIPU_BASE_URL", apiKeyEnv: "ZHIPU_API_KEY",
@@ -54,3 +62,5 @@ export const PRESETS: Record<string, ModelPreset> = {
  * 例：{ score: "glm-5.3-flash-selection", groupReview: "mimo-v2.6-flash" }
  */
 export const DEFAULTS: Record<string, string> = {};
+// 想固定某一步用某个预设，写在这里；只想在自己的部署里换、不影响仓库里的测试，就写进 .env
+// （PREFILTER_MODEL、GROUP_MODEL、GROUP_REVIEW_MODEL、TRANSLATE_MODEL = ollama-qwen3-8b）。

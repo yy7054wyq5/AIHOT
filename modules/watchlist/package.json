@@ -1,0 +1,14 @@
+{
+  "name": "@aihot/watchlist",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "dependencies": {
+    "@aihot/backend": "*",
+    "@aihot/contracts": "*",
+    "@aihot/web": "*",
+    "zod": "4.6.6"
+  }
+}

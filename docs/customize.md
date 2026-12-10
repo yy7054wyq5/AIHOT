@@ -112,7 +112,26 @@
 ## 8. 模型和部署
 
 - 模型：`.env` 里的 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`，任何 OpenAI 兼容接口都行，所有步骤默认都用它。`site/models.ts` 列出具名的模型（各用自己的地址和密钥环境变量）和每一步默认用哪个；部署时还可以用环境变量（见 `.env.example`）或后台“模型与评测”页逐步改选。用推理模型（先想再答）时给它留出推理的额度：默认模型设 `LLM_REASONING_TOKENS`，具名模型在 `site/models.ts` 里写 `reasoningTokens`；不留的话推理会把每一步的输出额度用光，答案为空，每次调用都失败。 评分预设还可写 `scoreCall: { temperature, maxTokens, timeoutMs }`，分别控制温度、输出额度和超时毫秒；示例评分预设已明确配置这些值。备用模型的 `fallbackFor` 按能力名指定它接替的主模型，须先用自己的资料评测这组组合；示例站默认没有备用组合。
+- 本地模型：装了 Ollama 就用它的 OpenAI 兼容入口。站点和 Ollama 在同一个 WSL 或同一台机器时是 `http://127.0.0.1:11434/v1`（`docker compose` 里跑也行，同一个 WSL 就是同一个回环地址）；只有分处两台机器时才填局域网地址——WSL2 的 localhost 转发只在 Windows 侧有效，macOS 上的站点连不到 WSL 的 11434。在 `site/models.ts` 加一个预设（示例里的 `ollama-qwen3-8b`），把它派给高频、判断要求不高的步骤（预筛、聚类、聚类复核、翻译），评分和写作留给付费的头号模型。派法有两种：写进 `.env` 的 `PREFILTER_MODEL`、`GROUP_MODEL`、`GROUP_REVIEW_MODEL`、`TRANSLATE_MODEL`（只影响这次部署，仓库里的测试仍用各自的假服务），或者写进 `site/models.ts` 的 `DEFAULTS`（站点级默认；引擎测试假定所有步骤都由它自己的假服务回答，改它要一并改测试）。本地模型不计费，但慢、上下文小，`jsonMode` 不支持时把它关掉；qwen3 这类先想再答的模型要给 `reasoningTokens` 留额度。
 - 部署：见 [部署](deploy.md)。
+
+## 9. 自选股：`modules/watchlist/`
+
+盯几只股票是该站自己的功能，不在框架里，做成了一个模块（`modules/watchlist/`，见 [架构](architecture.md#模块)）：
+
+| 它做什么 | 在哪 |
+|---|---|
+| 自选股清单：代码、行情 secid、巨潮公告参数、公告信源、主题页 slug | `modules/watchlist/lib/watchlist.ts` |
+| 每五分钟抓一次巨潮公告，程序性附件挡掉，新公告走外部推送入口进精选 | `server.ts` 的 `watchlist.announcements` |
+| 交易时段（周一到周五 9:15–11:35、12:55–15:05）每五分钟抓一次东方财富的公开行情 | `server.ts` 的 `watchlist.quotes`，时段判断在 `lib/quotes.ts` |
+| 看板 `/watchlist`、自选股主题页上的行情块 | `modules/watchlist/web/` |
+| 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
+
+换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用，只是看板上没有“主题页”链接）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
+
+公告的正文是 PDF：worker 能跑 `python3 -c "import pypdf"` 就把文字一起推给精选，读不出来就只推标题，评分照样能过。行情来自公开接口，可能延迟，页面上写了“不构成投资建议”；休市时不动快照，显示上一个交易日的收盘价。
+
+第一次跑会读最近 3 天的公告；超过 48 小时的按框架的旧文规则归档，不进精选、不推送。
 
 ## 改完以后检查
 

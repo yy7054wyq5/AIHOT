@@ -1,0 +1,29 @@
+# 自选股监控
+
+这个站自己要的模块：自选股（`lib/watchlist.ts` 的四只）的巨潮公告每五分钟进一次精选，交易时段的行情每五分钟抓一次，喂给自己的看板、主题页和 Agent。
+
+| 文件 | 内容 |
+|---|---|
+| `lib/watchlist.ts` | 自选股清单：代码、行情 secid、巨潮参数、公告信源、主题页 slug。换股票改这里，同时改 `industry/sources.json` 的信源和 `industry/topics.json` 的主题 |
+| `lib/announcements.ts` | 巨潮公告的抓取与解析，程序性附件挡掉；PDF 用 `python3` + `pypdf` 读正文，没装就只发标题 |
+| `lib/quotes.ts` | 东方财富公开行情接口，即时段判断（`inTradingHours`） |
+| `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
+| `server.ts` | 两个定时任务（`watchlist.announcements`、`watchlist.quotes`）、`/api/site/watchlist/quotes`、Agent 能力 `/api/v1/agent/watchlist` 与 MCP 工具 `get_watchlist_quotes`、自选股主题页上的行情部件的数据 |
+| `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 |
+| `migrations/` | 它自己的两张表 |
+
+## 为什么是模块
+
+公告走框架已有的外部推送入口（`ingest/items`）：照常判重、评分、归组、进日报，和脚本推送的一样。框架本身没有“盯某几只股票”的概念，所以定时抓取、行情和看板都放在这里，不写进 `packages/`。
+
+## 运行
+
+模块列进 `site/modules/` 的三份清单后，api 和 worker 启动就装上；两个定时任务的时间在 `server.ts` 顶部。第一次跑会读最近 3 天的公告，超过 48 小时的按框架规则归档、不进精选。
+
+行情只在交易时段抓：周一到周五 9:15–11:35、12:55–15:05（北京时间）。休市时不动快照，看板和主题页显示上一个交易日的收盘价。
+
+## 注意
+
+- 行情是公开接口，可能延迟，不是投资建议；页面上有一句说明。
+- 想读公告 PDF 的正文，worker 能跑 `python3 -c "import pypdf"`；没有就只推标题，评分照样能过（公告标题里通常带主体和公告类型）。
+- 换自选股时 `topicSlug` 找不到对应主题页也可以，只是看板上那一行没有“主题页”链接。

@@ -1,5 +1,5 @@
 {
-  "$comment": "A股两条主线信源：1) 全市场政策与产业催化（免费 JSON 接口）；2) 自选股巨潮公告（external 外部推送，由 scripts/push-watchlist-announcements.ts 写入）。",
+  "$comment": "A股两条主线信源：1) 全市场政策与产业催化（免费 JSON 接口）；2) 自选股巨潮公告（external，由 modules/watchlist 的定时任务每五分钟写入）。",
   "sources": [
     {
       "id": "json-gov-policy",

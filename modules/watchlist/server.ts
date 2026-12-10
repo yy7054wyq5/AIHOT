@@ -1,0 +1,157 @@
+// 自选股的监控：每五分钟抓一次巨潮公告，交易时段每五分钟抓一次行情。
+// 公告走框架的外部推送入口（ingest/items），和别人的脚本推的一样进判重、评分和归组；行情只喂这个模块自己。
+import { z } from "zod";
+import { defineServerModule } from "@aihot/backend/modules";
+import { ingestItems } from "@aihot/backend/ingest/items";
+import { beijingStamp } from "@aihot/contracts/time";
+import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
+import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
+import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
+import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
+import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
+
+/** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
+const ANNOUNCEMENTS_CRON = "*/5 7-23 * * *";
+/** 行情只看交易时段的周一到周五，具体时段由 inTradingHours 再卡一次。 */
+const QUOTES_CRON = "*/5 9-15 * * 1-5";
+/** 每次最多推进精选的公告条数，和外部推送入口的上限一致。 */
+const MAX_ITEMS = 50;
+
+export interface CollectResult {
+  created?: number;
+  quotes?: number;
+  skipped?: string;
+}
+
+/** 抓一圈公告：只把没见过的推进精选，正文能读就读 PDF。 */
+export async function collectAnnouncements(now = new Date()): Promise<CollectResult & { failed?: string[] }> {
+  let created = 0;
+  const failed: string[] = [];
+  for (const stock of WATCHLIST) {
+    try {
+      const candidates = (await fetchAnnouncements(stock, 3, now)).slice(0, MAX_ITEMS);
+      const seen = await seenAnnouncements(stock.code, candidates.map((announcement) => announcement.id));
+      const items = [];
+      const pushed = [];
+      for (const announcement of candidates) {
+        if (seen.has(announcement.id)) continue;
+        const bodyText = await announcementText(announcement.url);
+        items.push({
+          title: `${stock.name}（${stock.code}）：${announcement.title}`,
+          url: announcement.url,
+          publishedAt: announcement.at.toISOString(),
+          author: stock.name,
+          ...(bodyText ? { bodyText, excerpt: bodyText.slice(0, 300) } : {}),
+        });
+        pushed.push(announcement);
+      }
+      if (!items.length) continue;
+      const result = await ingestItems({ sourceId: stock.sourceId, sourceName: stock.sourceName, items });
+      created += result.created;
+      for (const announcement of pushed) await markAnnouncementSeen(stock.code, announcement.id, announcement.at);
+    } catch (error) {
+      failed.push(`${stock.code}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  await pruneAnnouncements();
+  return failed.length ? { created, failed } : { created };
+}
+
+/** 抓一次行情快照；休市时什么都不做，留着上一个交易日的收盘价。 */
+export async function collectQuotes(now = new Date()): Promise<CollectResult> {
+  if (!inTradingHours(now.getTime())) return { skipped: "closed" };
+  const { quotes, fetchedAt } = await fetchQuotes(WATCHLIST, now.getTime());
+  await saveQuotes(quotes, fetchedAt);
+  return { quotes: quotes.length };
+}
+
+const money = (value: number | null): string =>
+  value === null ? "—" : Math.abs(value) >= 1e8 ? `${(value / 1e8).toFixed(2)} 亿` : `${Math.round(value / 1e4)} 万`;
+const percent = (value: number | null): string => (value === null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`);
+const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
+const stamp = (iso: string): string => beijingStamp(iso);
+
+/** 「自选股行情」这份回答，网页和 Agent 读的是同一份。 */
+function quotesMarkdown(quotes: readonly WatchlistQuoteView[]): string {
+  if (!quotes.length) {
+    return "# 自选股行情\n\n还没有行情快照。交易时段里每五分钟抓一次；休市时没有新的快照，这里会显示上一个交易日的收盘价。";
+  }
+  const latest = quotes.reduce((newest, quote) => (quote.savedAt > newest ? quote.savedAt : newest), quotes[0]!.savedAt);
+  const lines = quotes.map((quote) =>
+    `| ${quote.name} (${quote.code}) | ${price(quote.price)} | ${percent(quote.changePct)} | ${money(quote.turnover)} | ${quote.volumeRatio === null ? "—" : quote.volumeRatio.toFixed(2)} | ${percent(quote.turnoverRate)} |`,
+  );
+  return [
+    "# 自选股行情",
+    "",
+    `最近一次快照 ${stamp(latest)}（北京时间）。交易时段里每五分钟抓一次；收盘后到下一个交易日开盘前，这里是上一个交易日的收盘价。`,
+    "",
+    "| 股票 | 最新价 | 涨跌幅 | 成交额 | 量比 | 换手率 |",
+    "|---|---|---|---|---|---|",
+    ...lines,
+    "",
+    "数据来自东方财富的公开行情接口，可能有延迟；行情只是事实，不构成投资建议。",
+  ].join("\n");
+}
+
+export async function watchlistQuotes(): Promise<WatchlistQuotesResponse> {
+  const quotes = await readQuotes();
+  return {
+    quotes: quotes.map(toQuoteView),
+    updatedAt: quotes.reduce<string | null>((newest, quote) => {
+      const saved = quote.savedAt.toISOString();
+      return newest === null || saved > newest ? saved : newest;
+    }, null),
+  };
+}
+
+export default defineServerModule({
+  name: "watchlist",
+  schedules: [
+    { name: "watchlist.announcements", cron: ANNOUNCEMENTS_CRON, run: () => collectAnnouncements() },
+    { name: "watchlist.quotes", cron: QUOTES_CRON, run: () => collectQuotes() },
+  ],
+  http: (app) => {
+    // 网页、Agent 和主题页的部件读同一份快照；一分钟够新，也不让行情接口被页面拖垮。
+    app.get("/api/site/watchlist/quotes", async (_req, reply) => {
+      const body = await watchlistQuotes();
+      reply.header("Cache-Control", "public, max-age=60");
+      return body;
+    });
+  },
+  agent: {
+    abilities: [{
+      path: "/watchlist",
+      title: "自选股行情",
+      ask: "自选股现在什么价位、涨跌多少、成交和量比多大",
+      answer: async () => quotesMarkdown((await watchlistQuotes()).quotes),
+      etagPrefix: "agent-watchlist-quotes",
+      cacheControl: "public, max-age=60",
+      mcp: {
+        tool: "get_watchlist_quotes",
+        use: "for the watchlist's latest prices and moves",
+        description: "自选股最近一次行情快照：最新价、涨跌幅、成交额、量比、换手率，以及快照时间（北京时间）。收盘后是当日收盘价，休市时是上一个交易日的。",
+        input: z.object({}),
+        run: async () => {
+          const body = await watchlistQuotes();
+          return {
+            text: quotesMarkdown(body.quotes),
+            structured: { updatedAt: body.updatedAt, quotes: body.quotes },
+          };
+        },
+      },
+    }],
+  },
+  // 主题页上直接看到这只股票现在什么价位：行情进主题索引时读一次，页面开时取回来（最多晚一分钟）。
+  topics: {
+    page: {
+      index: async () => (await watchlistQuotes()).quotes,
+      read: ({ topic, index }) => {
+        const stock = stockByTopicSlug(topic.slug);
+        if (!stock) return null;
+        const quotes = Array.isArray(index) ? (index as WatchlistQuoteView[]) : [];
+        const quote = quotes.find((entry) => entry.code === stock.code);
+        return quote ? { recheck: [], part: () => quote } : null;
+      },
+    },
+  },
+});
