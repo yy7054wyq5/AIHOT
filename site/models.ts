@@ -18,6 +18,10 @@ export const PRESETS: Record<string, ModelPreset> = {
     extra: { thinking: { type: "enabled", clear_thinking: false }, reasoning_effort: "high", top_p: 0.95 }, jsonMode: true, vision: true,
     scoreCall: { temperature: 1, maxTokens: 65_536, timeoutMs: 180_000 },
   },
+  "deepseek-chat": {
+    service: "deepseek", model: "deepseek-chat", baseUrlEnv: "DEEPSEEK_BASE_URL", apiKeyEnv: "DEEPSEEK_API_KEY",
+    jsonMode: true,
+  },
   // DeepSeek Flash reasons by default; structured tasks switch it off. deepseek-flash-think keeps it on,
   // with room in the output for the reasoning.
   "deepseek-flash": {

@@ -22,6 +22,8 @@ interface ItemIn {
   url?: unknown;
   publishedAt?: unknown;
   author?: unknown;
+  excerpt?: unknown;
+  bodyText?: unknown;
   raw?: { _aihot?: { backfill?: boolean; baseline?: boolean } } & Record<string, unknown>;
 }
 
@@ -51,6 +53,8 @@ export async function ingestItems(body: { sourceId?: unknown; sourceName?: unkno
     seen.add(url);
     const publication = readPublicationDate(typeof it.publishedAt === "string" ? it.publishedAt : null, "+00:00");
     const flags = it.raw?._aihot ?? {};
+    const bodyText = typeof it.bodyText === "string" && it.bodyText.trim() ? it.bodyText.trim() : null;
+    const excerpt = typeof it.excerpt === "string" && it.excerpt.trim() ? it.excerpt.trim().slice(0, 1000) : null;
     const res = await upsertMaterial({
       sourceId: source!.id,
       // Normalize only for deduplication. Ownership needs the reported origin (including www and
@@ -58,6 +62,8 @@ export async function ingestItems(body: { sourceId?: unknown; sourceName?: unkno
       url: rawUrl,
       title,
       author: typeof it.author === "string" ? it.author.slice(0, 200) : null,
+      ...(excerpt ? { excerpt } : {}),
+      ...(bodyText ? { bodyText, bodyStatus: "ok" as const } : {}),
       ...publication,
       raw: it.raw ?? null,
       via: "ingest",

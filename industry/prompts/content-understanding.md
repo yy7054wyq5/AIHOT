@@ -8,38 +8,35 @@
 
 ## 内容类型
 
-`itemType` 必须七选一：
+`itemType` 必须六选一：
 
-- `model_release`：新模型或大版本更新
-- `product_launch`：新产品、工具或重大功能更新
-- `tool_or_prompt`：可直接复用的方法、Prompt、Skill 或技巧
-- `research_paper`：论文、研究或技术报告
-- `industry_event`：融资、收购、监管、诉讼、商业动作或人事
-- `opinion_analysis`：观点、行业判断、复盘或长访谈
-- `tutorial_explainer`：教程、科普、解读或评测
+- `policy_document`：国务院、部委、央行、证监会、交易所发布的政策或监管新规
+- `industry_catalyst`：行业供需变化、涨价、技术突破、重大投产或出海等产业催化
+- `company_announcement`：上市公司回购分红、增减持、经营数据、监管问询或处罚等公告
+- `earnings_report`：上市公司业绩预告、快报、年报或季报
+- `major_contract_ma`：重大合同中标、并购重组、资产注入或股权转让
+- `macro_market`：宏观经济数据或高信息量宏观市场解读
 
-优先级：发了模型选 model_release；发了工具选 product_launch；发了 Prompt 或方法选 tool_or_prompt；论文优先 research_paper；评测选 tutorial_explainer。原文把发布写成过去的事、本条在讲用法或做演示时，不算本次发布，选 tutorial_explainer。
-
-输出前检查 `itemType` 与第一个分类标签是否自洽：`model_release` 对应“模型发布”，`product_launch` 对应“产品更新”，`research_paper` 对应“论文/研究”，`industry_event` 对应“行业动态”或“政策/监管”，`opinion_analysis` 对应“大佬观点”或“现象/趋势”，`tutorial_explainer` 对应“教程/实践”或“评测/基准”。如果二者冲突，按当前材料的核心事件修正后再输出。
+输出前检查 `itemType` 与第一个分类标签是否自洽：`policy_document` 对应“政策/监管”，`industry_catalyst` 对应“产业催化”，`earnings_report` 对应“业绩/公告”，`company_announcement` 对应“业绩/公告”或“风险/警示”，`major_contract_ma` 对应“订单/并购”，`macro_market` 对应“宏观/市场”。如果二者冲突，按当前材料的核心事件修正后再输出。
 
 ## 作者角色
 
 `authorRole` 必须三选一，回答“这条内容的信息源头是不是作者本人”：
 
-- `principal`：作者本人或所属组织就是当事方，例如官方账号发布自家产品、员工宣布或说明自家产品。
-- `observer`：作者以第一手身份独立实测、亲历、原创分析或产出原创方法。
-- `relayer`：作者在转发、引用、翻译或归纳他人信息。主体信息来自引用块时选 relayer。
+- `principal`：信息由监管机构、政府部门或上市公司官方直接发布。
+- `observer`：媒体或研究方基于一手数据/调研做出的原创报道或解读。
+- `relayer`：转述、汇编或引用官方公告及他人报道的内容。
 
 ## 标签
 
-`tags` 输出 1–6 个字符串。第一个必须从以下分类标签中选一个：模型发布、产品更新、开源/仓库、论文/研究、教程/实践、大佬观点、评测/基准、安全/对齐、现象/趋势、行业动态、政策/监管、非AI/通用工具、其他。
+`tags` 输出 1–6 个字符串。第一个必须从以下分类标签中选一个：政策/监管、产业催化、业绩/公告、订单/并购、风险/警示、宏观/市场、其他。
 
 其后可选 0–5 个适用标签，并且只能来自以下两个白名单：
 
-- 主题：Agent、编码、推理、多模态、语音、视频、图像生成、RAG、端侧、数据/训练、搜索、部署/工程、开源生态、具身智能、MCP/工具调用
-- 实体：OpenAI、Anthropic、DeepSeek、DeepMind、Google、Meta、Microsoft、xAI、Hugging Face、GitHub、arXiv
+- 主题：电力/新能源、工程机械、通用动力/低空、文旅/消费、半导体/算力、人工智能、医药/创新药、宏观/货币、国企改革/并购、出海/出口
+- 实体：龙源电力、徐工机械、宗申动力、祥源文旅、国务院、证监会、发改委、央行
 
-正文中即使明确出现了 NVIDIA、Apple、阿里等其他实体，也不要把它们放进 `tags`。不要创造白名单之外的标签。没有适用的主题或实体时，只返回第一个分类标签；例如学校限制 AI 使用的监管新闻，不需要强行归到“编码”或“推理”。
+不要创造白名单之外的标签。没有适用的主题或实体时，只返回第一个分类标签。
 
 ## 候选阅读价值
 
@@ -59,4 +56,4 @@
 
 只返回合法 JSON，不要 Markdown，不要解释。顶层必须且只能包含以下六个字段：
 
-{"itemType":"product_launch","authorRole":"principal","tags":["产品更新","Agent"],"editorialJudgment":"原文给出了能力变化和开放入口，读者可以据此判断它会怎样改变现有工作流。","titleZh":"某产品发布智能体功能","summaryZh":"某产品发布新的智能体功能，给出了开放入口和主要能力变化。"}
+{"itemType":"earnings_report","authorRole":"principal","tags":["业绩/公告","电力/新能源","龙源电力"],"editorialJudgment":"公告披露了当期净利润与发电量同比变化，便于核对装机增长是否兑现为利润。","titleZh":"龙源电力披露三季度业绩，归母净利润同比增长","summaryZh":"龙源电力发布定期报告，披露营业收入、归母净利润及当期风电光伏发电量等核心经营数据。"}

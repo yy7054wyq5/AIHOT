@@ -2,6 +2,7 @@
 // job_runs; missed slots run once.
 import { collectionEnabled } from "@aihot/backend/config";
 import { BEIJING_TIMEZONE } from "@aihot/contracts/time";
+import { PROCESSING_TIMES } from "@aihot/site";
 import type { PgBoss } from "pg-boss";
 import { ensureQueue, recordRun } from "@aihot/backend/jobs/queue";
 import { serverModules, type Scheduled } from "@aihot/backend/modules";
@@ -9,7 +10,7 @@ import { sweepUnprocessed } from "@aihot/backend/jobs/content";
 import { translatePending } from "@aihot/backend/editorial/translate";
 import { translateEnglish } from "@aihot/backend/editorial/english";
 import { ENGLISH } from "@aihot/contracts/english";
-import { adaptIntervals, scheduleDueSources } from "@aihot/backend/sources/collect";
+import { scheduleDueSources } from "@aihot/backend/sources/collect";
 import { scheduleMpReconcile } from "@aihot/backend/sources/mp";
 import { followXRenames } from "@aihot/backend/sources/x-renames";
 import { dajialaConfigured } from "@aihot/backend/providers/dajiala";
@@ -26,10 +27,27 @@ import { forwardPendingFeedback } from "@aihot/backend/operations/feedback";
 import { backupConfigured, runBackup } from "@aihot/backend/operations/backup";
 import { sourceHealthWeekly } from "@aihot/backend/operations/reports";
 
+const schedulesAtTimes = (prefix: string, run: Scheduled["run"], when?: Scheduled["when"]): Scheduled[] => {
+  const byMinute = new Map<string, string[]>();
+  for (const time of PROCESSING_TIMES) {
+    const [hour, minute] = time.split(":");
+    if (!hour || !minute) throw new Error(`Invalid processing time: ${time}`);
+    const hours = byMinute.get(minute) ?? [];
+    hours.push(String(Number(hour)));
+    byMinute.set(minute, hours);
+  }
+  return [...byMinute].map(([minute, hours], index) => ({
+    name: `${prefix}.${index + 1}`,
+    cron: `${Number(minute)} ${hours.join(",")} * * *`,
+    run,
+    when,
+  }));
+};
+
 const ENGINE_SCHEDULES: Scheduled[] = [
-  { name: "content.sweep", cron: "*/5 * * * *", run: sweepUnprocessed },
+  ...schedulesAtTimes("content.sweep", sweepUnprocessed),
   // Full-text translations of newly selected items (model calls; off with MODEL_CALLS_ENABLED=false).
-  { name: "content.translate", cron: "*/5 * * * *", run: () => translatePending() },
+  ...schedulesAtTimes("content.translate", () => translatePending()),
   // English for what the site shows in Chinese, on a site with an English edition (model calls, as above).
   { name: "content.english", cron: "2-59/5 * * * *", run: () => translateEnglish(), when: () => ENGLISH !== null },
   { name: "hot.rank", cron: "*/5 * * * *", run: () => computeHotRanking() },
@@ -37,7 +55,7 @@ const ENGINE_SCHEDULES: Scheduled[] = [
   { name: "stories.links", cron: "12 * * * *", run: linkRelatedStories },
   // Every issue that is due and not written yet, each from its edition time (site/site.ts EDITION_TIMES)
   // at the next half hour; a missed or failed one at the next run.
-  { name: "reports.compose", cron: "0,30 * * * *", missed: "once", run: () => composeDueReports() },
+  ...schedulesAtTimes("reports.compose", () => composeDueReports()).map((schedule) => ({ ...schedule, missed: "once" as const })),
   // The deletions the privacy notice promises, once their retention periods are over.
   { name: "ops.retention", cron: "30 3 * * *", missed: "once", run: () => dailyRetention() },
   // IndexNow for added, changed and removed discovery URLs, hourly so a new story or report reaches Bing,
@@ -55,8 +73,7 @@ const ENGINE_SCHEDULES: Scheduled[] = [
   { name: "feedback.forward", cron: "*/10 * * * *", run: () => forwardPendingFeedback() },
   { name: "ops.backup", cron: "10 4 * * *", missed: "once", run: () => runBackup(), when: backupConfigured },
   { name: "reports.source-health", cron: "0 9 * * 1", missed: "once", run: () => sourceHealthWeekly() },
-  { name: "sources.schedule", cron: "* * * * *", run: () => scheduleDueSources(), when: collectionEnabled },
-  { name: "sources.adapt-intervals", cron: "20 4 * * *", missed: "once", run: adaptIntervals, when: collectionEnabled },
+  ...schedulesAtTimes("sources.schedule", () => scheduleDueSources(), collectionEnabled),
   // X accounts quiet for a day: a renamed one is followed to its new handle (SocialData, paid per lookup).
   { name: "sources.x-renames", cron: "50 4 * * *", missed: "once", run: () => followXRenames(), when: collectionEnabled },
   // Icons are read from the sources' own sites, so they stop with collection.
