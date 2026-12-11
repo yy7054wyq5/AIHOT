@@ -2,7 +2,7 @@
 // 同类先看同一只股票（样本够就算），不够再看全部自选股；都不够就老实说样本不足。
 import type { AnnouncementWithHistory, HistoryNote, WatchlistAnnouncementsResponse } from "../web/api-types.ts";
 import { BENCHMARK, readDaily } from "./daily.ts";
-import { classifyAnnouncement, eventOutcomes, summarize, type EventKind } from "./stats.ts";
+import { eventDays, eventOutcomes, summarize, type EventKind } from "./stats.ts";
 import { readEvents } from "./store.ts";
 import { WATCHLIST, stockByCode } from "./watchlist.ts";
 
@@ -14,7 +14,6 @@ interface Outcome {
   date: string;
   kind: EventKind;
   excess5: number | null;
-  titles: string;
 }
 
 const CACHE_MS = 5 * 60_000;
@@ -37,17 +36,14 @@ async function compute(limitPerStock: number): Promise<AnnouncementWithHistory[]
   const outcomes: Outcome[] = [];
   for (const stock of WATCHLIST) {
     const bars = await readDaily(stock.code);
-    // 一天只算一个事件：同一天的多条公告走同一段价格。
-    const byDay = new Map<string, string[]>();
-    for (const event of events) {
-      if (event.code !== stock.code || !event.title) continue;
-      const day = event.publishedAt.toISOString().slice(0, 10);
-      byDay.set(day, [...(byDay.get(day) ?? []), event.title]);
-    }
-    for (const [day, titles] of byDay) {
-      const outcome = eventOutcomes(bars, benchmark, day);
+    // 同一天同一类只算一次；同一天不同类的公告各算各的。
+    const mine = events
+      .filter((event) => event.code === stock.code && event.title)
+      .map((event) => ({ title: event.title, date: event.publishedAt.toISOString().slice(0, 10) }));
+    for (const event of eventDays(mine)) {
+      const outcome = eventOutcomes(bars, benchmark, event.date);
       if (!outcome) continue;
-      outcomes.push({ code: stock.code, date: day, kind: classifyAnnouncement(titles.join("；")), excess5: outcome.excess[5], titles: titles.join("；") });
+      outcomes.push({ code: stock.code, date: event.date, kind: event.kind, excess5: outcome.excess[5] });
     }
   }
 
@@ -63,8 +59,8 @@ async function compute(limitPerStock: number): Promise<AnnouncementWithHistory[]
     const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a)).slice(0, limitPerStock);
     for (const day of days) {
       const event = byDay.get(day)!;
-      const outcome = outcomes.find((item) => item.code === stock.code && item.date === day);
-      const kind = outcome?.kind ?? classifyAnnouncement(event.title);
+      const kind = eventDays([{ title: event.title, date: day }])[0]?.kind ?? "其他";
+      const outcome = outcomes.find((item) => item.code === stock.code && item.date === day && item.kind === kind);
       out.push({
         id: `${stock.code}-${event.id}`,
         title: event.title,

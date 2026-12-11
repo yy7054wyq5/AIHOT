@@ -5,7 +5,7 @@
 //   --json     输出 JSON，便于再加工
 import { closeDb } from "@aihot/backend/db";
 import { BENCHMARK, fetchDaily, readDaily, saveDaily } from "../lib/daily.ts";
-import { classifyAnnouncement, eventOutcomes, HORIZONS, splitByTime, summarize, type EventKind, type Horizon, type Summary } from "../lib/stats.ts";
+import { eventDays, eventOutcomes, HORIZONS, splitByTime, summarize, type EventKind, type Horizon, type Summary } from "../lib/stats.ts";
 import { readEvents } from "../lib/store.ts";
 import { WATCHLIST } from "../lib/watchlist.ts";
 
@@ -41,22 +41,15 @@ async function report(): Promise<StockReport[]> {
   for (const stock of WATCHLIST) {
     const bars = await readDaily(stock.code);
     const mine = events.filter((event) => event.code === stock.code);
-    // 一天只算一个事件：同一天的多条公告走同一段价格，重复计入会把样本数虚增。
-    const byDay = new Map<string, string[]>();
-    for (const event of mine) {
-      // 标题为空的旧记录没有分类依据，跳过。
-      if (!event.title) continue;
-      const day = event.publishedAt.toISOString().slice(0, 10);
-      byDay.set(day, [...(byDay.get(day) ?? []), event.title]);
-    }
+    // 同一天同一类只算一次；同一天不同类的公告各算各的（价格相同，但对照的是各自那类历史）。
     const byKind = new Map<EventKind, Array<{ date: string; excess: Record<Horizon, number | null> }>>();
-    for (const [day, titles] of byDay) {
-      const outcome = eventOutcomes(bars, benchmark, day);
+    const dated = mine.filter((event) => event.title).map((event) => ({ title: event.title, date: event.publishedAt.toISOString().slice(0, 10) }));
+    for (const event of eventDays(dated)) {
+      const outcome = eventOutcomes(bars, benchmark, event.date);
       if (!outcome) continue;
-      const kind = classifyAnnouncement(titles.join("；"));
-      const list = byKind.get(kind) ?? [];
-      list.push({ date: day, excess: outcome.excess });
-      byKind.set(kind, list);
+      const list = byKind.get(event.kind) ?? [];
+      list.push({ date: event.date, excess: outcome.excess });
+      byKind.set(event.kind, list);
     }
     const rows: Row[] = [...byKind].map(([kind, list]) => ({
       kind,

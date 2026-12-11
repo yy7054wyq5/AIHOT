@@ -1,7 +1,7 @@
 // 事件研究的算法：基准价取事件前最后一个交易日，收益要减掉同期沪深300，样本不足时不能假装有结论。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyAnnouncement, eventOutcomes, splitByTime, summarize } from "../lib/stats.ts";
+import { classifyAnnouncement, eventDays, eventOutcomes, splitByTime, summarize } from "../lib/stats.ts";
 
 const bars = [
   { date: "2026-12-01", close: 10 },
@@ -76,4 +76,17 @@ test("the sample is split by date, not by list order", () => {
   assert.equal(inside[0]?.date, "2026-01-01");
   assert.equal(outside[0]?.date, "2026-03-10");
   assert.deepEqual(splitByTime([]), { inside: [], outside: [] });
+});
+
+test("one event day per kind: same-day announcements of one kind count once, of another kind separately", () => {
+  const days = eventDays([
+    { date: "2026-12-03", title: "关于回购公司股份的进展公告" },
+    { date: "2026-12-03", title: "关于控股股东增持公司股份的公告" },
+    { date: "2026-12-03", title: "2026年11月发电量完成情况公告" },
+    { date: "2026-12-04", title: "" },
+  ]);
+  assert.deepEqual(days, [
+    { date: "2026-12-03", kind: "回购增持" },
+    { date: "2026-12-03", kind: "业绩" },
+  ]);
 });

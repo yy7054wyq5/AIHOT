@@ -96,3 +96,21 @@ export function splitByTime<T extends { date: string }>(entries: readonly T[], s
   const cut = Math.floor(sorted.length * share);
   return { inside: sorted.slice(0, cut), outside: sorted.slice(cut) };
 }
+
+/**
+ * 把公告整理成“事件”：按公告自己的标题分类，同一天同一类只算一次（同一天的多条同类公告走同一段价格）。
+ * 同一天不同类的公告各算一次，各自对照自己那类的历史。
+ */
+export function eventDays(events: readonly { title: string; date: string }[]): Array<{ date: string; kind: EventKind }> {
+  const seen = new Set<string>();
+  const out: Array<{ date: string; kind: EventKind }> = [];
+  for (const event of events) {
+    if (!event.title) continue;
+    const kind = classifyAnnouncement(event.title);
+    const key = `${event.date}|${kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ date: event.date, kind });
+  }
+  return out;
+}
