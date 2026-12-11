@@ -6,6 +6,8 @@ export interface WatchStock {
   name: string;
   /** 东方财富行情的 secid：0 深市，1 沪市。 */
   secid: string;
+  /** 日线的代码：sz001289、sh600576（腾讯的 K 线接口用这个）。 */
+  symbol: string;
   /** 巨潮公告接口的参数。 */
   cninfo: { orgId: string; column: "szse" | "sse"; plate: "sz" | "sh" };
   /** industry/sources.json 里承接这只股票公告的信源（kind: external）。 */
@@ -17,25 +19,25 @@ export interface WatchStock {
 
 export const WATCHLIST: readonly WatchStock[] = [
   {
-    code: "001289", name: "龙源电力", secid: "0.001289",
+    code: "001289", name: "龙源电力", secid: "0.001289", symbol: "sz001289",
     cninfo: { orgId: "9900009768", column: "szse", plate: "sz" },
     sourceId: "ext-cninfo-001289", sourceName: "巨潮公告 · 龙源电力 (001289)",
     topicSlug: "longyuan-power",
   },
   {
-    code: "000425", name: "徐工机械", secid: "0.000425",
+    code: "000425", name: "徐工机械", secid: "0.000425", symbol: "sz000425",
     cninfo: { orgId: "gssz0000425", column: "szse", plate: "sz" },
     sourceId: "ext-cninfo-000425", sourceName: "巨潮公告 · 徐工机械 (000425)",
     topicSlug: "xcmg",
   },
   {
-    code: "001696", name: "宗申动力", secid: "0.001696",
+    code: "001696", name: "宗申动力", secid: "0.001696", symbol: "sz001696",
     cninfo: { orgId: "gssz0001696", column: "szse", plate: "sz" },
     sourceId: "ext-cninfo-001696", sourceName: "巨潮公告 · 宗申动力 (001696)",
     topicSlug: "zongshen-power",
   },
   {
-    code: "600576", name: "祥源文旅", secid: "1.600576",
+    code: "600576", name: "祥源文旅", secid: "1.600576", symbol: "sh600576",
     cninfo: { orgId: "gssh0600576", column: "sse", plate: "sh" },
     sourceId: "ext-cninfo-600576", sourceName: "巨潮公告 · 祥源文旅 (600576)",
     topicSlug: "xiangyuan-culture",

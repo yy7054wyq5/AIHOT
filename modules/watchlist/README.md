@@ -10,7 +10,9 @@
 | `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
 | `server.ts` | 两个定时任务（`watchlist.announcements`、`watchlist.quotes`）、`/api/site/watchlist/quotes`、Agent 能力 `/api/v1/agent/watchlist` 与 MCP 工具 `get_watchlist_quotes`、自选股主题页上的行情部件的数据 |
 | `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 |
-| `migrations/` | 它自己的两张表 |
+| `scripts/signals.ts` | 公告事件后的 D+1/D+3/D+5 超额收益（相对沪深300），按类型汇总样本数、胜率、最差。研究用，不是买卖信号 |
+| `scripts/announcements-history.ts` | 回填历史公告到 `watchlist_announcements`，供事件研究用；不推进精选 |
+| `migrations/` | 它的表：行情快照、公告去重、日线 |
 
 ## 为什么是模块
 

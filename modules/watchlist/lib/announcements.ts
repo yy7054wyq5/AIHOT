@@ -84,17 +84,18 @@ export function parseAnnouncements(payload: unknown): Announcement[] {
   return found;
 }
 
-/** 读这只股票最近几天的公告。巨潮把最近一次查询的时间窗写在 seDate 里，格式是 2026-12-03~2026-12-10。 */
-export async function fetchAnnouncements(stock: WatchStock, days = 3, now = new Date()): Promise<Announcement[]> {
-  const start = new Date(now.getTime() - days * 86_400_000);
+/** 查一个时间段的一页公告。seDate 的格式是 2026-12-03~2026-12-10。 */
+export async function queryAnnouncements(
+  stock: WatchStock, start: Date, end: Date, pageNum = 1, pageSize = 30,
+): Promise<{ items: Announcement[]; pages: number }> {
   const body = new URLSearchParams({
     stock: `${stock.code},${stock.cninfo.orgId}`,
     tabName: "fulltext",
-    pageSize: "30",
-    pageNum: "1",
+    pageSize: String(pageSize),
+    pageNum: String(pageNum),
     column: stock.cninfo.column,
     plate: stock.cninfo.plate,
-    seDate: `${ymd(start)}~${ymd(now)}`,
+    seDate: `${ymd(start)}~${ymd(end)}`,
     isHLtitle: "false",
   });
   const res = await fetch("http://www.cninfo.com.cn/new/hisAnnouncement/query", {
@@ -104,5 +105,12 @@ export async function fetchAnnouncements(stock: WatchStock, days = 3, now = new 
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`cninfo ${stock.code} HTTP ${res.status}`);
-  return parseAnnouncements(await res.json());
+  const payload = (await res.json()) as { totalpages?: number };
+  return { items: parseAnnouncements(payload), pages: Number(payload.totalpages) || 1 };
+}
+
+/** 读这只股票最近几天的公告。 */
+export async function fetchAnnouncements(stock: WatchStock, days = 3, now = new Date()): Promise<Announcement[]> {
+  const { items } = await queryAnnouncements(stock, new Date(now.getTime() - days * 86_400_000), now);
+  return items;
 }

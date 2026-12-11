@@ -127,6 +127,15 @@
 | 看板 `/watchlist`、自选股主题页上的行情块 | `modules/watchlist/web/` |
 | 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
 
+**事件后表现（只给我自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考。第一次用要先补数据：
+
+```bash
+node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 730   # 回填历史公告（只写库，不进精选、不调模型）
+node --env-file=.env modules/watchlist/scripts/signals.ts --refresh                   # 抓日线（腾讯 K 线，前复权）再统计
+```
+
+这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。
+
 换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用，只是看板上没有“主题页”链接）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
 
 公告的正文是 PDF：worker 能跑 `python3 -c "import pypdf"` 就把文字一起推给精选，读不出来就只推标题，评分照样能过。行情来自公开接口，可能延迟，页面上写了“不构成投资建议”；休市时不动快照，显示上一个交易日的收盘价。

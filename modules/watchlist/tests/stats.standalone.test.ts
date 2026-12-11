@@ -1,0 +1,68 @@
+// 事件研究的算法：基准价取事件前最后一个交易日，收益要减掉同期沪深300，样本不足时不能假装有结论。
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { classifyAnnouncement, eventOutcomes, summarize } from "../lib/stats.ts";
+
+const bars = [
+  { date: "2026-12-01", close: 10 },
+  { date: "2026-12-02", close: 10.5 },
+  { date: "2026-12-03", close: 11 },
+  { date: "2026-12-04", close: 10.45 },
+  { date: "2026-12-07", close: 11.55 },
+  { date: "2026-12-08", close: 12 },
+  { date: "2026-12-09", close: 12.24 },
+];
+const benchmark = [
+  { date: "2026-12-01", close: 100 },
+  { date: "2026-12-02", close: 100 },
+  { date: "2026-12-03", close: 101 },
+  { date: "2026-12-04", close: 101 },
+  { date: "2026-12-07", close: 102 },
+  { date: "2026-12-08", close: 102 },
+  { date: "2026-12-09", close: 102.5 },
+];
+
+test("the baseline is the last close before the event, so a same-day reaction is not counted as no news", () => {
+  const outcome = eventOutcomes(bars, benchmark, "2026-12-03");
+  assert.equal(outcome?.base, "2026-12-02");
+  assert.equal(outcome?.ret[1], 11 / 10.5 - 1);
+  assert.equal(outcome?.ret[3], 11.55 / 10.5 - 1);
+  assert.equal(outcome?.ret[5], 12.24 / 10.5 - 1);
+});
+
+test("returns are excess over the benchmark, not absolute moves", () => {
+  const outcome = eventOutcomes(bars, benchmark, "2026-12-03");
+  // 基准 100 → 101 是 +1%，个股 +4.76%，超额应约为 3.76%。
+  assert.ok(Math.abs((outcome!.excess[1]!) - (11 / 10.5 - 1 - (101 / 100 - 1))) < 1e-12);
+  assert.ok(Math.abs((outcome!.excess[5]!) - (12.24 / 10.5 - 1 - (102.5 / 100 - 1))) < 1e-12);
+});
+
+test("a horizon the data does not reach stays empty instead of borrowing a later close", () => {
+  const short = bars.slice(0, 3);
+  const outcome = eventOutcomes(short, benchmark.slice(0, 3), "2026-12-04");
+  assert.equal(outcome?.ret[1], null);
+  assert.equal(outcome?.ret[3], null);
+  assert.equal(outcome?.ret[5], null);
+});
+
+test("an event with no trading day before it has no outcome", () => {
+  assert.equal(eventOutcomes(bars, benchmark, "2026-12-01"), null);
+  assert.equal(eventOutcomes([], benchmark, "2026-12-03"), null);
+});
+
+test("summaries describe the sample they were given", () => {
+  const summary = summarize([0.02, -0.01, 0.03, -0.04, 0.01]);
+  assert.equal(summary?.n, 5);
+  assert.ok(Math.abs(summary!.mean - 0.002) < 1e-12);
+  assert.equal(summary?.winRate, 3 / 5);
+  assert.equal(summary?.worst, -0.04);
+  assert.equal(summary?.best, 0.03);
+  assert.equal(summarize([]), null);
+});
+
+test("announcement titles fall into a few kinds by what they say", () => {
+  assert.equal(classifyAnnouncement("龙源电力2026年11月发电量完成情况公告"), "业绩");
+  assert.equal(classifyAnnouncement("龙源电力关于收到立案告知书的公告"), "风险");
+  assert.equal(classifyAnnouncement("徐工机械关于回购股份的公告"), "回购增持");
+  assert.equal(classifyAnnouncement("关于召开2026年第3次临时股东会的通知"), "其他");
+});

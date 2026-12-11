@@ -74,13 +74,29 @@ export async function seenAnnouncements(code: string, ids: readonly string[]): P
 }
 
 /** 记住这条公告已经处理过；返回 true 表示这次是新记下的。推进精选成功以后才记，失败了下一轮还会再推。 */
-export async function markAnnouncementSeen(code: string, announcementId: string, publishedAt: Date): Promise<boolean> {
+export async function markAnnouncementSeen(code: string, announcementId: string, publishedAt: Date, title: string): Promise<boolean> {
   const rows = await sql`
-    INSERT INTO watchlist_announcements (code, announcement_id, published_at)
-    VALUES (${code}, ${announcementId}, ${publishedAt})
+    INSERT INTO watchlist_announcements (code, announcement_id, published_at, title)
+    VALUES (${code}, ${announcementId}, ${publishedAt}, ${title})
     ON CONFLICT DO NOTHING
     RETURNING announcement_id`;
   return rows.length > 0;
+}
+
+export interface WatchEvent {
+  code: string;
+  /** 公告标题；老数据没有标题时是空字符串。 */
+  title: string;
+  publishedAt: Date;
+}
+
+/** 一段时间里的公告事件，新的在前。事件研究用它当“事件日”。 */
+export async function readEvents(days = 800): Promise<WatchEvent[]> {
+  const rows = await sql<{ code: string; title: string | null; published_at: Date }[]>`
+    SELECT code, title, published_at FROM watchlist_announcements
+    WHERE published_at >= now() - (${days}::int * INTERVAL '1 day')
+    ORDER BY published_at DESC`;
+  return rows.map((row) => ({ code: row.code, title: row.title ?? "", publishedAt: row.published_at }));
 }
 
 /** 一个月前的公告编号不必再留着判重。 */

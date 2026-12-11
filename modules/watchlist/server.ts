@@ -8,12 +8,15 @@ import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
+import { BENCHMARK, fetchDaily, saveDaily } from "./lib/daily.ts";
 import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
 /** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
 const ANNOUNCEMENTS_CRON = "*/5 7-23 * * *";
 /** 行情只看交易时段的周一到周五，具体时段由 inTradingHours 再卡一次。 */
 const QUOTES_CRON = "*/5 9-15 * * 1-5";
+/** 收盘后抓日线（前复权），事件后的表现统计用它。 */
+const DAILY_CRON = "35 15 * * 1-5";
 /** 每次最多推进精选的公告条数，和外部推送入口的上限一致。 */
 const MAX_ITEMS = 50;
 
@@ -48,7 +51,7 @@ export async function collectAnnouncements(now = new Date()): Promise<CollectRes
       if (!items.length) continue;
       const result = await ingestItems({ sourceId: stock.sourceId, sourceName: stock.sourceName, items });
       created += result.created;
-      for (const announcement of pushed) await markAnnouncementSeen(stock.code, announcement.id, announcement.at);
+      for (const announcement of pushed) await markAnnouncementSeen(stock.code, announcement.id, announcement.at, announcement.title);
     } catch (error) {
       failed.push(`${stock.code}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -63,6 +66,22 @@ export async function collectQuotes(now = new Date()): Promise<CollectResult> {
   const { quotes, fetchedAt } = await fetchQuotes(WATCHLIST, now.getTime());
   await saveQuotes(quotes, fetchedAt);
   return { quotes: quotes.length };
+}
+
+/** 抓自选股和沪深300 的日线，收盘后跑一次；重复抓是覆盖，不会重复计。 */
+export async function collectDaily(limit = 500): Promise<CollectResult & { failed?: string[] }> {
+  let saved = 0;
+  const failed: string[] = [];
+  for (const target of [...WATCHLIST, BENCHMARK]) {
+    try {
+      const bars = await fetchDaily(target.symbol, limit);
+      await saveDaily(target.code, bars);
+      saved += bars.length;
+    } catch (error) {
+      failed.push(`${target.code}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return failed.length ? { created: saved, failed } : { created: saved };
 }
 
 const money = (value: number | null): string =>
@@ -109,6 +128,7 @@ export default defineServerModule({
   schedules: [
     { name: "watchlist.announcements", cron: ANNOUNCEMENTS_CRON, run: () => collectAnnouncements() },
     { name: "watchlist.quotes", cron: QUOTES_CRON, run: () => collectQuotes() },
+    { name: "watchlist.daily", cron: DAILY_CRON, run: () => collectDaily() },
   ],
   http: (app) => {
     // 网页、Agent 和主题页的部件读同一份快照；一分钟够新，也不让行情接口被页面拖垮。

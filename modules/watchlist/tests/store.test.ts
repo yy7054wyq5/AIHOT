@@ -34,9 +34,9 @@ test("a quote is written once per code and the later snapshot replaces it", asyn
 test("an announcement counts as new only the first time", async () => {
   const code = `N${T}`;
   const at = new Date(Date.UTC(2026, 11, 10, 1, 0));
-  assert.equal(await markAnnouncementSeen(code, "announcement-1", at), true);
-  assert.equal(await markAnnouncementSeen(code, "announcement-1", at), false);
-  assert.equal(await markAnnouncementSeen(code, "announcement-2", at), true);
+  assert.equal(await markAnnouncementSeen(code, "announcement-1", at, "龙源电力关于收到立案告知书的公告"), true);
+  assert.equal(await markAnnouncementSeen(code, "announcement-1", at, "龙源电力关于收到立案告知书的公告"), false);
+  assert.equal(await markAnnouncementSeen(code, "announcement-2", at, "龙源电力2026年11月发电量完成情况公告"), true);
 });
 
 test("announcement ids older than the window are dropped, recent ones stay", async () => {
@@ -44,7 +44,7 @@ test("announcement ids older than the window are dropped, recent ones stay", asy
   const now = new Date();
   const old = new Date(now.getTime() - 90 * 86_400_000);
   await sql`INSERT INTO watchlist_announcements (code, announcement_id, published_at, seen_at) VALUES (${code}, 'old-one', ${old}, ${old})`;
-  await markAnnouncementSeen(code, "recent-one", now);
+  await markAnnouncementSeen(code, "recent-one", now, "徐工机械关于回购股份的公告");
 
   await pruneAnnouncements(60);
 
