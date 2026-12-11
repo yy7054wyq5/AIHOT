@@ -84,6 +84,7 @@ export async function markAnnouncementSeen(code: string, announcementId: string,
 }
 
 export interface WatchEvent {
+  id: string;
   code: string;
   /** 公告标题；老数据没有标题时是空字符串。 */
   title: string;
@@ -92,11 +93,11 @@ export interface WatchEvent {
 
 /** 一段时间里的公告事件，新的在前。事件研究用它当“事件日”。 */
 export async function readEvents(days = 800): Promise<WatchEvent[]> {
-  const rows = await sql<{ code: string; title: string | null; published_at: Date }[]>`
-    SELECT code, title, published_at FROM watchlist_announcements
+  const rows = await sql<{ announcement_id: string; code: string; title: string | null; published_at: Date }[]>`
+    SELECT announcement_id, code, title, published_at FROM watchlist_announcements
     WHERE published_at >= now() - (${days}::int * INTERVAL '1 day')
     ORDER BY published_at DESC`;
-  return rows.map((row) => ({ code: row.code, title: row.title ?? "", publishedAt: row.published_at }));
+  return rows.map((row) => ({ id: row.announcement_id, code: row.code, title: row.title ?? "", publishedAt: row.published_at }));
 }
 
 /** 一个月前的公告编号不必再留着判重。 */

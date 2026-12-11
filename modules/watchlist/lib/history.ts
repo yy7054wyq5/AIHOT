@@ -53,14 +53,24 @@ async function compute(limitPerStock: number): Promise<AnnouncementWithHistory[]
 
   const out: AnnouncementWithHistory[] = [];
   for (const stock of WATCHLIST) {
-    const mine = [...outcomes].filter((item) => item.code === stock.code).sort((a, b) => b.date.localeCompare(a.date)).slice(0, limitPerStock);
-    for (const item of mine) {
+    // 每天取一条公告做代表：同一天的多条走同一段价格，展示多条只会重复同一句统计。
+    const fresh = events.filter((event) => event.code === stock.code && event.title);
+    const byDay = new Map<string, (typeof fresh)[number]>();
+    for (const event of fresh) {
+      const day = event.publishedAt.toISOString().slice(0, 10);
+      if (!byDay.has(day)) byDay.set(day, event);
+    }
+    const days = [...byDay.keys()].sort((a, b) => b.localeCompare(a)).slice(0, limitPerStock);
+    for (const day of days) {
+      const event = byDay.get(day)!;
+      const outcome = outcomes.find((item) => item.code === stock.code && item.date === day);
+      const kind = outcome?.kind ?? classifyAnnouncement(event.title);
       out.push({
-        id: `${stock.code}-${item.date}`,
-        title: item.titles,
-        publishedAt: `${item.date}T00:00:00+08:00`,
-        kind: item.kind,
-        note: noteFor(item, outcomes),
+        id: `${stock.code}-${event.id}`,
+        title: event.title,
+        publishedAt: event.publishedAt.toISOString(),
+        kind,
+        note: outcome ? noteFor(outcome, outcomes) : { stats: null, scope: null },
       });
     }
   }
