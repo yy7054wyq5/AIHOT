@@ -5,7 +5,7 @@
 //   --json     输出 JSON，便于再加工
 import { closeDb } from "@aihot/backend/db";
 import { BENCHMARK, fetchDaily, readDaily, saveDaily } from "../lib/daily.ts";
-import { classifyAnnouncement, eventOutcomes, HORIZONS, summarize, type EventKind, type Horizon, type Summary } from "../lib/stats.ts";
+import { classifyAnnouncement, eventOutcomes, HORIZONS, splitByTime, summarize, type EventKind, type Horizon, type Summary } from "../lib/stats.ts";
 import { readEvents } from "../lib/store.ts";
 import { WATCHLIST } from "../lib/watchlist.ts";
 
@@ -19,6 +19,8 @@ const pct = (value: number) => `${value >= 0 ? "+" : ""}${(value * 100).toFixed(
 interface Row {
   kind: EventKind;
   horizons: Record<Horizon, Summary | null>;
+  /** 每条事件的日期与 D+5 超额，样本外检验用。 */
+  sample: Array<{ date: string; value: number | null }>;
 }
 
 interface StockReport {
@@ -47,21 +49,22 @@ async function report(): Promise<StockReport[]> {
       const day = event.publishedAt.toISOString().slice(0, 10);
       byDay.set(day, [...(byDay.get(day) ?? []), event.title]);
     }
-    const byKind = new Map<EventKind, Array<Record<Horizon, number | null>>>();
+    const byKind = new Map<EventKind, Array<{ date: string; excess: Record<Horizon, number | null> }>>();
     for (const [day, titles] of byDay) {
       const outcome = eventOutcomes(bars, benchmark, day);
       if (!outcome) continue;
       const kind = classifyAnnouncement(titles.join("；"));
       const list = byKind.get(kind) ?? [];
-      list.push(outcome.excess);
+      list.push({ date: day, excess: outcome.excess });
       byKind.set(kind, list);
     }
     const rows: Row[] = [...byKind].map(([kind, list]) => ({
       kind,
       horizons: Object.fromEntries(HORIZONS.map((horizon) => {
-        const values = list.map((item) => item[horizon]).filter((value): value is number => value !== null);
+        const values = list.map((item) => item.excess[horizon]).filter((value): value is number => value !== null);
         return [horizon, summarize(values)];
       })) as Record<Horizon, Summary | null>,
+      sample: list.map((item) => ({ date: item.date, value: item.excess[5] })),
     })).sort((a, b) => a.kind.localeCompare(b.kind));
 
     out.push({
@@ -111,6 +114,19 @@ async function main(): Promise<void> {
           : "—";
       });
       console.log(`  ${row.kind.padEnd(5, "　")}   ${cells.map((cell) => cell.padEnd(27)).join(" ")}`);
+    }
+
+    // 样本外检验：同一口径只看 D+5，按时间切 70/30。样本内有效、样本外消失的，就是噪声。
+    const check = stock.rows.filter((row) => row.horizons[5]);
+    if (check.length) {
+      console.log("  样本外检验（D+5 超额，按时间 70/30 切）");
+      for (const row of check) {
+        const { inside, outside } = splitByTime(row.sample);
+        const of = (list: Array<{ value: number | null }>) => summarize(list.map((item) => item.value).filter((value): value is number => value !== null));
+        const line = (label: string, summary: Summary | null) =>
+          `${label} ${summary ? `${pct(summary.mean)} n=${summary.n} 胜率${Math.round(summary.winRate * 100)}%${summary.n < 10 ? "（少）" : ""}` : "—"}`;
+        console.log(`  ${row.kind.padEnd(5, "　")}   ${[line("全样本", row.horizons[5]), line("样本内", of(inside)), line("样本外", of(outside))].join("   ")}`);
+      }
     }
     console.log("");
   }

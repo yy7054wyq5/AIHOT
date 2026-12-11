@@ -1,7 +1,7 @@
 // 事件研究的算法：基准价取事件前最后一个交易日，收益要减掉同期沪深300，样本不足时不能假装有结论。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyAnnouncement, eventOutcomes, summarize } from "../lib/stats.ts";
+import { classifyAnnouncement, eventOutcomes, splitByTime, summarize } from "../lib/stats.ts";
 
 const bars = [
   { date: "2026-12-01", close: 10 },
@@ -65,4 +65,15 @@ test("announcement titles fall into a few kinds by what they say", () => {
   assert.equal(classifyAnnouncement("龙源电力关于收到立案告知书的公告"), "风险");
   assert.equal(classifyAnnouncement("徐工机械关于回购股份的公告"), "回购增持");
   assert.equal(classifyAnnouncement("关于召开2026年第3次临时股东会的通知"), "其他");
+});
+
+test("the sample is split by date, not by list order", () => {
+  const entries = ["2026-03-02", "2026-01-05", "2026-02-10", "2026-01-20", "2026-03-20", "2026-02-01", "2026-01-01", "2026-02-20", "2026-03-10", "2026-04-01"]
+    .map((date) => ({ date }));
+  const { inside, outside } = splitByTime(entries, 0.7);
+  assert.equal(inside.length, 7);
+  assert.equal(outside.length, 3);
+  assert.equal(inside[0]?.date, "2026-01-01");
+  assert.equal(outside[0]?.date, "2026-03-10");
+  assert.deepEqual(splitByTime([]), { inside: [], outside: [] });
 });

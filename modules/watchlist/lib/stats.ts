@@ -86,3 +86,13 @@ export function classifyAnnouncement(title: string): EventKind {
   for (const [kind, rule] of RULES) if (rule.test(title)) return kind;
   return "其他";
 }
+
+/**
+ * 按时间切样本：前 share 作样本内，其余作样本外。样本外还要在同一个口径下再看一遍，
+ * 样本内看起来有效的规律，样本外往往只剩噪声。
+ */
+export function splitByTime<T extends { date: string }>(entries: readonly T[], share = 0.7): { inside: T[]; outside: T[] } {
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const cut = Math.floor(sorted.length * share);
+  return { inside: sorted.slice(0, cut), outside: sorted.slice(cut) };
+}
