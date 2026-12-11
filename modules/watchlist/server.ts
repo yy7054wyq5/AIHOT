@@ -69,7 +69,7 @@ export async function collectQuotes(now = new Date()): Promise<CollectResult> {
 }
 
 /** 抓自选股和沪深300 的日线，收盘后跑一次；重复抓是覆盖，不会重复计。 */
-export async function collectDaily(limit = 500): Promise<CollectResult & { failed?: string[] }> {
+export async function collectDaily(limit = 750): Promise<CollectResult & { failed?: string[] }> {
   let saved = 0;
   const failed: string[] = [];
   for (const target of [...WATCHLIST, BENCHMARK]) {

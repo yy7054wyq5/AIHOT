@@ -130,7 +130,7 @@
 **事件后表现（只给我自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考。第一次用要先补数据：
 
 ```bash
-node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 730   # 回填历史公告（只写库，不进精选、不调模型）
+node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 1100   # 回填历史公告（只写库，不进精选、不调模型）
 node --env-file=.env modules/watchlist/scripts/signals.ts --refresh                   # 抓日线（腾讯 K 线，前复权）再统计
 ```
 

@@ -1,12 +1,12 @@
 // 回填历史公告，只写进 watchlist_announcements 供事件研究用，不推进精选（不产生模型调用）。
-// 用法：node --env-file=.env modules/watchlist/scripts/announcements-history.ts [--days 730]
+// 用法：node --env-file=.env modules/watchlist/scripts/announcements-history.ts [--days 1100]
 import { closeDb } from "@aihot/backend/db";
 import { queryAnnouncements } from "../lib/announcements.ts";
 import { markAnnouncementSeen } from "../lib/store.ts";
 import { WATCHLIST } from "../lib/watchlist.ts";
 
 const daysArg = process.argv.indexOf("--days");
-const days = daysArg > 0 ? Number(process.argv[daysArg + 1]) || 730 : 730;
+const days = daysArg > 0 ? Number(process.argv[daysArg + 1]) || 1100 : 1100;
 const WINDOW_DAYS = 90;
 
 async function main(): Promise<void> {

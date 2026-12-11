@@ -80,7 +80,7 @@ async function report(): Promise<StockReport[]> {
 async function main(): Promise<void> {
   if (args.has("--refresh")) {
     for (const target of [...WATCHLIST, BENCHMARK]) {
-      const bars = await fetchDaily(target.symbol, 500);
+      const bars = await fetchDaily(target.symbol, 750);
       await saveDaily(target.code, bars);
       console.error(`日线 ${target.name} ${target.code}: ${bars.length} 根`);
     }
