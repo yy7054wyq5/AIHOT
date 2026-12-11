@@ -7,6 +7,7 @@
 | `lib/watchlist.ts` | 自选股清单：代码、行情 secid、巨潮参数、公告信源、主题页 slug。换股票改这里，同时改 `industry/sources.json` 的信源和 `industry/topics.json` 的主题 |
 | `lib/announcements.ts` | 巨潮公告的抓取与解析，程序性附件挡掉；PDF 用 `python3` + `pypdf` 读正文，没装就只发标题 |
 | `lib/quotes.ts` | 东方财富公开行情接口，即时段判断（`inTradingHours`） |
+| `lib/history.ts` | 每条公告的“同类公告之后 5 天平均涨跌”，样本不足就明说；看板底部用它，算一次缓存五分钟 |
 | `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
 | `server.ts` | 两个定时任务（`watchlist.announcements`、`watchlist.quotes`）、`/api/site/watchlist/quotes`、Agent 能力 `/api/v1/agent/watchlist` 与 MCP 工具 `get_watchlist_quotes`、自选股主题页上的行情部件的数据 |
 | `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 |

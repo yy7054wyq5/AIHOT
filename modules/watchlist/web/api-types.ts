@@ -27,3 +27,33 @@ export interface WatchlistQuotesResponse {
   /** 最新一份快照的时间（ISO）；还没有行情时是 null。 */
   updatedAt: string | null;
 }
+
+/** 公告的粗分类，和 lib/stats.ts 的 EventKind 一致。 */
+export type AnnouncementKind = "业绩" | "订单中标" | "回购增持" | "风险" | "停复牌" | "其他";
+
+export interface HistorySummary {
+  n: number;
+  mean: number;
+  winRate: number;
+  worst: number;
+  best: number;
+}
+
+/** 同类公告之后的表现；样本不足时为 null。 */
+export interface HistoryNote {
+  stats: HistorySummary | null;
+  scope: "same" | "cohort" | null;
+}
+
+export interface AnnouncementWithHistory {
+  id: string;
+  title: string;
+  publishedAt: string;
+  kind: AnnouncementKind;
+  note: HistoryNote;
+}
+
+export interface WatchlistAnnouncementsResponse {
+  stocks: Array<{ code: string; name: string; announcements: AnnouncementWithHistory[] }>;
+  generatedAt: string;
+}

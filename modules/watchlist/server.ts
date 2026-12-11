@@ -9,6 +9,7 @@ import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } fr
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, saveDaily } from "./lib/daily.ts";
+import { recentAnnouncementHistory } from "./lib/history.ts";
 import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
 /** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
@@ -134,6 +135,12 @@ export default defineServerModule({
     // 网页、Agent 和主题页的部件读同一份快照；一分钟够新，也不让行情接口被页面拖垮。
     app.get("/api/site/watchlist/quotes", async (_req, reply) => {
       const body = await watchlistQuotes();
+      reply.header("Cache-Control", "public, max-age=60");
+      return body;
+    });
+    // 公告旁边的“同类公告之后 5 天平均涨跌”：算一次缓存五分钟，页面跟着行情一起读。
+    app.get("/api/site/watchlist/announcements", async (_req, reply) => {
+      const body = await recentAnnouncementHistory();
       reply.header("Cache-Control", "public, max-age=60");
       return body;
     });

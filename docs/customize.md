@@ -134,7 +134,7 @@ node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 1
 node --env-file=.env modules/watchlist/scripts/signals.ts --refresh                   # 抓日线（腾讯 K 线，前复权）再统计
 ```
 
-这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。
+这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。看板 `/watchlist` 底部也用了同一套统计：每条最近公告后面标一句“同类公告 n 次，5 天后平均 ±x%，胜率 y%”，样本不够就写“样本不足”。
 
 换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用，只是看板上没有“主题页”链接）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
 

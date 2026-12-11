@@ -5,10 +5,14 @@ import { beijingStamp } from "@aihot/contracts/time";
 import { cachedPage, loadOr404, pageHeaders } from "@aihot/web/lib/api.server";
 import { pageReuse } from "@aihot/web/lib/page-reuse";
 import { pageMeta } from "@aihot/web/lib/seo";
-import type { WatchlistQuotesResponse, WatchlistQuoteView } from "./api-types.ts";
+import type { AnnouncementWithHistory, WatchlistAnnouncementsResponse, WatchlistQuotesResponse, WatchlistQuoteView } from "./api-types.ts";
 
 export async function loader({ request }: { request: Request }) {
-  return cachedPage(60, { quotes: await loadOr404<WatchlistQuotesResponse>("/api/site/watchlist/quotes", { signal: request.signal }) });
+  const [quotes, announcements] = await Promise.all([
+    loadOr404<WatchlistQuotesResponse>("/api/site/watchlist/quotes", { signal: request.signal }),
+    loadOr404<WatchlistAnnouncementsResponse>("/api/site/watchlist/announcements", { signal: request.signal }),
+  ]);
+  return cachedPage(60, { quotes, announcements });
 }
 
 export { pageHeaders as headers };
@@ -51,8 +55,16 @@ function Row({ quote }: { quote: WatchlistQuoteView }) {
   );
 }
 
+/** 一句话说清同类公告之后的情况；样本不足时直说。 */
+function noteText(announcement: AnnouncementWithHistory): string {
+  const stats = announcement.note.stats;
+  if (!stats) return "同类公告样本不足，暂无统计";
+  const scope = announcement.note.scope === "same" ? "同一只股票" : "全部自选股";
+  return `同类公告 ${stats.n} 次，5 天后平均 ${percent(stats.mean)}，${Math.round(stats.winRate * 100)}% 上涨（${scope}）`;
+}
+
 export default function WatchlistPage() {
-  const { quotes } = useLoaderData() as { quotes: WatchlistQuotesResponse };
+  const { quotes, announcements } = useLoaderData() as { quotes: WatchlistQuotesResponse; announcements: WatchlistAnnouncementsResponse };
   const updatedAt = quotes.updatedAt;
   return (
     <div className="@container">
@@ -89,6 +101,33 @@ export default function WatchlistPage() {
           还没有行情快照。交易日的 9:15–11:30、13:00–15:00 里每五分钟抓一次；第一次抓取要等下一个五分钟。公告不受影响，照常在精选和主题页里看。
         </p>
       )}
+
+      <section className="mt-10">
+        <h2 className="text-ui-title-3 font-black text-ink">最近公告与同类表现</h2>
+        <p className="mt-2 text-ui-caption text-ink-4">
+          每句都是过去的事实：同一只股票、同一类公告之后 5 天相对沪深300 的平均涨跌（同类样本不够时用全部自选股）。它不预测，也不构成投资建议。
+        </p>
+        <div className="mt-5 grid gap-6 lg:grid-cols-2">
+          {announcements.stocks.map((stock) => (
+            <div key={stock.code}>
+              <h3 className="text-ui-label font-bold text-ink">
+                {stock.name} <span className="num text-ui-caption font-normal text-ink-4">{stock.code}</span>
+              </h3>
+              <ul className="mt-2 space-y-2">
+                {stock.announcements.map((announcement) => (
+                  <li key={announcement.id} className="rounded-tile border border-line px-3 py-2">
+                    <p className="text-ui-body-sm text-ink">{announcement.title}</p>
+                    <p className="mt-1 text-ui-caption text-ink-4">
+                      <span className="num">{announcement.publishedAt.slice(0, 10)}</span> · {announcement.kind} · {noteText(announcement)}
+                    </p>
+                  </li>
+                ))}
+                {!stock.announcements.length ? <li className="text-ui-caption text-ink-4">还没有可统计的公告。</li> : null}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
