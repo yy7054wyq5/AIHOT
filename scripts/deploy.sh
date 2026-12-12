@@ -16,7 +16,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 
-BASE="${AIHOT_BASE:-${SITE_URL:-http://127.0.0.1:${WEB_PORT:-3000}}}"
+# .env 里的 WEB_PORT 只对进程生效，不在这里 export：自己读一遍，默认地址才指向真正在听的那个端口。
+env_value() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' || true; }
+WEB_PORT_VALUE=$(env_value WEB_PORT)
+BASE="${AIHOT_BASE:-${SITE_URL:-http://127.0.0.1:${WEB_PORT_VALUE:-3000}}}"
 UNITS="${AIHOT_UNITS-aihot-api aihot-worker aihot-web}"
 WAIT="${AIHOT_WAIT:-120}"
 PULL=false
