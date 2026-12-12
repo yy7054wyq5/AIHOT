@@ -50,6 +50,22 @@
       "definition": "祥源文旅（600576.SH）的景区客流与资产收购、业绩变动、监管问询及文旅消费政策催化。"
     },
     {
+      "slug": "changan-auto",
+      "name": "长安汽车 (000625)",
+      "group": "company",
+      "entityId": "changan-auto",
+      "aliases": ["000625", "长安汽车", "长安"],
+      "definition": "长安汽车（000625.SZ）的整车销量与新能源车型进展、业绩公告、出海与智能化合作、回购增持及汽车消费政策催化。"
+    },
+    {
+      "slug": "hainan-airport",
+      "name": "海南机场 (600515)",
+      "group": "company",
+      "entityId": "hainan-airport",
+      "aliases": ["600515", "海南机场", "美兰空港", "海南机场股份"],
+      "definition": "海南机场（600515.SH）的机场客流与免税业务、业绩公告、离岛免税与海南自贸港政策催化、资产整合及风险警示。"
+    },
+    {
       "slug": "power-new-energy",
       "name": "电力与新能源",
       "group": "field",

@@ -42,6 +42,18 @@ export const WATCHLIST: readonly WatchStock[] = [
     sourceId: "ext-cninfo-600576", sourceName: "巨潮公告 · 祥源文旅 (600576)",
     topicSlug: "xiangyuan-culture",
   },
+  {
+    code: "000625", name: "长安汽车", secid: "0.000625", symbol: "sz000625",
+    cninfo: { orgId: "gssz0000625", column: "szse", plate: "sz" },
+    sourceId: "ext-cninfo-000625", sourceName: "巨潮公告 · 长安汽车 (000625)",
+    topicSlug: "changan-auto",
+  },
+  {
+    code: "600515", name: "海南机场", secid: "1.600515", symbol: "sh600515",
+    cninfo: { orgId: "gssh0600515", column: "sse", plate: "sh" },
+    sourceId: "ext-cninfo-600515", sourceName: "巨潮公告 · 海南机场 (600515)",
+    topicSlug: "hainan-airport",
+  },
 ];
 
 export function stockByCode(code: string): WatchStock | null {

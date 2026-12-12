@@ -45,7 +45,7 @@ export const TOPIC_TAGS = [
 ] as const;
 
 /** 可选的实体标签（自选股公司与核心监管机构）。 */
-export const ENTITY_TAGS = ["龙源电力", "徐工机械", "宗申动力", "祥源文旅", "国务院", "证监会", "发改委", "央行"] as const;
+export const ENTITY_TAGS = ["龙源电力", "徐工机械", "宗申动力", "祥源文旅", "长安汽车", "海南机场", "国务院", "证监会", "发改委", "央行"] as const;
 
 /** 模型常写的近义词，统一成词表里的写法。 */
 export const TAG_SYNONYMS: Readonly<Record<string, string>> = {
@@ -88,6 +88,8 @@ export const ENTITIES: Record<string, { name: string; displayTag: string | null;
   xcmg: { name: "徐工机械 (000425)", displayTag: "徐工机械", aliases: ["徐工机械", "000425", "徐工集团", "徐工"], orgNames: ["徐工集团工程机械股份有限公司", "徐工机械"] },
   "zongshen-power": { name: "宗申动力 (001696)", displayTag: "宗申动力", aliases: ["宗申动力", "001696", "宗申航发", "宗申"], orgNames: ["重庆宗申动力机械股份有限公司", "宗申动力"] },
   "xiangyuan-culture": { name: "祥源文旅 (600576)", displayTag: "祥源文旅", aliases: ["祥源文旅", "600576", "祥源控股", "祥源"], orgNames: ["浙江祥源文旅股份有限公司", "祥源文旅"] },
+  "changan-auto": { name: "长安汽车 (000625)", displayTag: "长安汽车", aliases: ["长安汽车", "000625", "长安福特", "长安系"], orgNames: ["重庆长安汽车股份有限公司", "长安汽车"] },
+  "hainan-airport": { name: "海南机场 (600515)", displayTag: "海南机场", aliases: ["海南机场", "600515", "美兰空港"], orgNames: ["海南机场设施股份有限公司", "海南机场"] },
   "gov-cn": { name: "国务院", displayTag: "国务院", aliases: ["国务院", "国办", "国务院办公厅", "国常会"], orgNames: ["国务院", "国务院办公厅"] },
   csrc: { name: "证监会", displayTag: "证监会", aliases: ["证监会", "中国证监会"], orgNames: ["中国证券监督管理委员会", "中国证监会", "证监会"] },
   ndrc: { name: "发改委", displayTag: "发改委", aliases: ["发改委", "国家发改委", "国家发展改革委"], orgNames: ["国家发展改革委", "国家发改委"] },
@@ -102,6 +104,8 @@ export const IDENTITY_LEXICON: ReadonlyArray<{ id: string; name: string; pattern
   { id: "xcmg", name: "徐工机械", patterns: [/徐工机械|徐工集团|\b000425\b/] },
   { id: "zongshen-power", name: "宗申动力", patterns: [/宗申动力|宗申航发|\b001696\b/] },
   { id: "xiangyuan-culture", name: "祥源文旅", patterns: [/祥源文旅|祥源控股|\b600576\b/] },
+  { id: "changan-auto", name: "长安汽车", patterns: [/长安汽车|长安福特|\b000625\b/] },
+  { id: "hainan-airport", name: "海南机场", patterns: [/海南机场|美兰空港|\b600515\b/] },
 ];
 
 /** 这些域名上的文章，发布方就是对应的机构。 */
