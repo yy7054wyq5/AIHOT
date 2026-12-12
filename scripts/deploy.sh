@@ -4,9 +4,10 @@
 #   bash scripts/deploy.sh               # 用当前代码发布
 #   bash scripts/deploy.sh --pull        # 先 git pull --ff-only 再发布
 #   bash scripts/deploy.sh --base http://127.0.0.1:3100
+#   bash scripts/deploy.sh --base https://127.0.0.1:9999 --insecure   # 自签证书
 #
 # 环境变量：
-#   AIHOT_BASE     站点地址，默认 --base > $SITE_URL > http://127.0.0.1:3100
+#   AIHOT_BASE     站点地址，默认 --base > $SITE_URL > http://127.0.0.1:${WEB_PORT:-3000}
 #   AIHOT_UNITS    要重启的 systemd 用户单元，默认 "aihot-api aihot-worker aihot-web"；
 #                  留空表示不用 systemd（进程由别的方式守护），脚本只做检查
 #   AIHOT_WAIT     等接口起来的秒数，默认 120
@@ -15,15 +16,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 
-BASE="${AIHOT_BASE:-${SITE_URL:-http://127.0.0.1:3100}}"
+BASE="${AIHOT_BASE:-${SITE_URL:-http://127.0.0.1:${WEB_PORT:-3000}}}"
 UNITS="${AIHOT_UNITS-aihot-api aihot-worker aihot-web}"
 WAIT="${AIHOT_WAIT:-120}"
 PULL=false
+INSECURE=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --pull) PULL=true; shift ;;
     --base) BASE="$2"; shift 2 ;;
+    --insecure) INSECURE=true; shift ;;
     *) echo "未知参数：$1" >&2; exit 2 ;;
   esac
 done
@@ -72,8 +75,11 @@ fi
 
 step "6/6 等接口并冒烟检查"
 # api 启动要几秒，重启后立刻访问会拿到 503，不能当成故障。
+# 自签证书的站（比如反代在 9999 上）要 --insecure，否则这里永远等不到。
+CURL_TLS=(); [[ "$INSECURE" == true ]] && CURL_TLS=(-k)
+[[ "$INSECURE" == true ]] && export NODE_TLS_REJECT_UNAUTHORIZED=0
 deadline=$(( $(date +%s) + WAIT ))
-until curl -fsS -o /dev/null --max-time 5 "$BASE/api/health"; do
+until curl -fsS "${CURL_TLS[@]}" -o /dev/null --max-time 5 "$BASE/api/health"; do
   [[ $(date +%s) -lt $deadline ]] || die "等了 ${WAIT}s，$BASE/api/health 还没起来"
   sleep 2
 done

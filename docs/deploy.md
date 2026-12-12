@@ -341,9 +341,11 @@ bash scripts/deploy.sh --pull     # 先 git pull --ff-only
 
 | 环境变量 | 默认 | 意思 |
 |---|---|---|
-| `AIHOT_BASE` | `--base` > `$SITE_URL` > `http://127.0.0.1:3100` | 冒烟检查打哪个地址 |
+| `AIHOT_BASE` | `--base` > `$SITE_URL` > `http://127.0.0.1:${WEB_PORT:-3000}` | 冒烟检查打哪个地址 |
 | `AIHOT_UNITS` | `aihot-api aihot-worker aihot-web` | 要重启的 systemd 用户单元；留空则跳过重启，只做检查和冒烟 |
 | `AIHOT_WAIT` | `120` | 等接口起来的秒数 |
+
+地址是自签证书的 HTTPS（比如本地反代）时加 `--insecure`，否则健康检查和冒烟都会卡在证书校验上：`bash scripts/deploy.sh --base https://127.0.0.1:9999 --insecure`。
 
 三个进程要一直运行，生产环境用 systemd 或 pm2 守护（守护配置里同样设 `NODE_ENV=production`）。停止 worker 时给它 515 秒（systemd 的 `TimeoutStopSec=515`、pm2 的 `kill_timeout: 515000` 和 `treekill: false`），覆盖队列的 470 秒排空和数据库清理；systemd 还需设 `KillMode=mixed`，只先通知主进程停止接任务，让正在备份的 `pg_dump`、`tar` 自然完成。被提前杀掉的调用结果不明，要等至少半小时自动放行后才会重试。
 
