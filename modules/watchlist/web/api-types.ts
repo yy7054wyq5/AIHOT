@@ -57,3 +57,19 @@ export interface WatchlistAnnouncementsResponse {
   stocks: Array<{ code: string; name: string; announcements: AnnouncementWithHistory[] }>;
   generatedAt: string;
 }
+
+/** K 线用的一根日线（前复权）。 */
+export interface KLineBar {
+  date: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number;
+  volumeLots: number | null;
+}
+
+/** 主题页上这只股票的行情与 K 线。 */
+export interface TopicWatchData {
+  quote: WatchlistQuoteView | null;
+  bars: KLineBar[];
+}

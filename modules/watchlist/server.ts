@@ -6,9 +6,10 @@ import { ingestItems } from "@aihot/backend/ingest/items";
 import { beijingStamp } from "@aihot/contracts/time";
 import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
+import type { KLineBar } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
-import { BENCHMARK, fetchDaily, saveDaily } from "./lib/daily.ts";
+import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
 import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
@@ -168,16 +169,22 @@ export default defineServerModule({
       },
     }],
   },
-  // 主题页上直接看到这只股票现在什么价位：行情进主题索引时读一次，页面开时取回来（最多晚一分钟）。
+  // 主题页上直接看到这只股票现在什么价位、最近怎么走的：行情和日线进主题索引时读一次，
+  // 页面开时取回来（最多晚一分钟）。日线一天只变一次，多读几十行不贵。
   topics: {
     page: {
-      index: async () => (await watchlistQuotes()).quotes,
+      index: async () => {
+        const { quotes } = await watchlistQuotes();
+        const bars = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code)] as const));
+        return { quotes, bars: Object.fromEntries(bars) };
+      },
       read: ({ topic, index }) => {
         const stock = stockByTopicSlug(topic.slug);
         if (!stock) return null;
-        const quotes = Array.isArray(index) ? (index as WatchlistQuoteView[]) : [];
-        const quote = quotes.find((entry) => entry.code === stock.code);
-        return quote ? { recheck: [], part: () => quote } : null;
+        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]> };
+        const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
+        const bars = data.bars?.[stock.code] ?? [];
+        return quote || bars.length ? { recheck: [], part: () => ({ quote, bars }) } : null;
       },
     },
   },

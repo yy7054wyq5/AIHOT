@@ -78,3 +78,13 @@ export async function readDaily(code: string, days = 800): Promise<DailyBar[]> {
     ORDER BY trade_date`;
   return rows.map((row) => ({ date: row.trade_date, open: row.open, high: row.high, low: row.low, close: row.close, volumeLots: row.volume_lots }));
 }
+
+/** 最近 limit 根日线，按时间正序。K 线图和主题页要的是根数，不是日历天数。 */
+export async function readRecentDaily(code: string, limit = 130): Promise<DailyBar[]> {
+  const rows = await sql<{ trade_date: string; open: number | null; high: number | null; low: number | null; close: number; volume_lots: number | null }[]>`
+    SELECT * FROM (
+      SELECT to_char(trade_date, 'YYYY-MM-DD') AS trade_date, open, high, low, close, volume_lots
+      FROM watchlist_daily WHERE code = ${code} ORDER BY trade_date DESC LIMIT ${limit}
+    ) recent ORDER BY trade_date`;
+  return rows.map((row) => ({ date: row.trade_date, open: row.open, high: row.high, low: row.low, close: row.close, volumeLots: row.volume_lots }));
+}

@@ -1,12 +1,17 @@
-// 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大。
-// 没有行情快照时不占位置（shows 返回 false），页面和以前一样。
+// 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大，附一张近 120 日的 K 线。
+// 既没有行情也没有日线时不占位置（shows 返回 false），页面和以前一样。
 import type { TopicPagePart } from "@aihot/web/modules";
-import type { WatchlistQuoteView } from "./api-types.ts";
+import type { KLineBar, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
+import { KLine } from "./kline.tsx";
 
-function quoteOf(data: unknown): WatchlistQuoteView | null {
+function dataOf(data: unknown): TopicWatchData | null {
   if (!data || typeof data !== "object") return null;
-  const quote = data as Partial<WatchlistQuoteView>;
-  return typeof quote.code === "string" && typeof quote.name === "string" ? (quote as WatchlistQuoteView) : null;
+  const value = data as { quote?: unknown; bars?: unknown };
+  const quote = value.quote && typeof (value.quote as WatchlistQuoteView).code === "string"
+    ? (value.quote as WatchlistQuoteView)
+    : null;
+  const bars = Array.isArray(value.bars) ? (value.bars as KLineBar[]).filter((bar) => typeof bar?.date === "string" && typeof bar?.close === "number") : [];
+  return quote || bars.length ? { quote, bars } : null;
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -46,10 +51,16 @@ function Quote({ quote }: { quote: WatchlistQuoteView }) {
 
 export default {
   name: "行情",
-  shows: (data) => quoteOf(data) !== null,
-  Block: ({ data }: { data: unknown }) => {
-    const quote = quoteOf(data);
-    return quote ? <Quote quote={quote} /> : null;
+  shows: (data) => dataOf(data) !== null,
+  Block: ({ data, topic }: { data: unknown; topic: { name: string } }) => {
+    const value = dataOf(data);
+    if (!value) return null;
+    return (
+      <div>
+        {value.quote ? <Quote quote={value.quote} /> : null}
+        <KLine bars={value.bars} label={topic.name} />
+      </div>
+    );
   },
   // 行情不是一条内容：不参与页面的结构化数据和搜索摘要。
   entries: () => [],
