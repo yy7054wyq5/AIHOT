@@ -104,6 +104,12 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
             <span className={marker.kind === "风险" ? "text-hot" : "text-accent"}>{marker.kind}</span> {marker.title}
           </span>
         ))}
+        <span className="ml-auto flex items-center gap-3 text-ui-micro-8 text-ink-4">
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink-3" />新闻</span>
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-accent" />公告</span>
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />风险</span>
+          <span className="flex items-center gap-1"><span className="h-px w-3 bg-accent" />MA20</span>
+        </span>
       </div>
 
       <svg
@@ -162,7 +168,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
           const announcement = list.find((marker) => marker.type === "announcement");
           return (
             <g key={`event-${date}`}>
-              {news ? <circle cx={center(index)} cy={12} r={2.2} className="fill-ink-3" /> : null}
+              {news ? <circle cx={center(index)} cy={12} r={2.6} className="fill-ink-3" /> : null}
               {announcement ? (
                 <circle
                   cx={center(index)} cy={EVENT_LANE} r={2.6}
@@ -181,12 +187,11 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         ) : null}
 
         <line x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={VOLUME_BOTTOM} y2={VOLUME_BOTTOM} className="stroke-line" strokeWidth="1" />
-        <text x={LEFT} y={VOLUME_TOP - 6} className="fill-accent text-ui-micro-8">MA20</text>
         <text x={LEFT} y={DATE_LINE} className="fill-ink-4 text-ui-micro-8">{first}</text>
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。图上圆点标出这个主题的精选新闻（上）和自选股公告（下，红点为风险类），划过看当天的数据和标题。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方），划过看当天的数据和标题。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
