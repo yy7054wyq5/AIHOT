@@ -6,9 +6,10 @@ import { ingestItems } from "@aihot/backend/ingest/items";
 import { beijingStamp } from "@aihot/contracts/time";
 import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
-import type { KLineBar } from "./web/api-types.ts";
+import type { ChartMarker, KLineBar } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
-import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
+import { classifyAnnouncement } from "./lib/stats.ts";
+import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
 import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
@@ -176,15 +177,36 @@ export default defineServerModule({
       index: async () => {
         const { quotes } = await watchlistQuotes();
         const bars = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code)] as const));
-        return { quotes, bars: Object.fromEntries(bars) };
+        // 公告贴在 K 线上：近 200 天的公告，按股票分组。
+        const events = await readEvents(200);
+        const announcements: Record<string, ChartMarker[]> = {};
+        for (const event of events) {
+          if (!event.title) continue;
+          (announcements[event.code] ??= []).push({
+            date: event.publishedAt.toISOString().slice(0, 10),
+            title: event.title,
+            kind: classifyAnnouncement(event.title),
+            type: "announcement",
+          });
+        }
+        return { quotes, bars: Object.fromEntries(bars), announcements };
       },
-      read: ({ topic, index }) => {
+      read: ({ topic, index, members }) => {
         const stock = stockByTopicSlug(topic.slug);
         if (!stock) return null;
-        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]> };
+        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; announcements?: Record<string, ChartMarker[]> };
         const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
         const bars = data.bars?.[stock.code] ?? [];
-        return quote || bars.length ? { recheck: [], part: () => ({ quote, bars }) } : null;
+        if (!quote && !bars.length) return null;
+        // 主题下已精选的新闻也贴上去：政策和产业催化大多不挂在某只股票名下，只能从主题成员里取。
+        const news: ChartMarker[] = members.slice(0, 60).map((member) => ({
+          date: member.at.toISOString().slice(0, 10),
+          title: member.title,
+          kind: "新闻",
+          type: "news" as const,
+        }));
+        const markers = [...(data.announcements?.[stock.code] ?? []), ...news];
+        return { recheck: [], part: () => ({ quote, bars, markers }) };
       },
     },
   },

@@ -68,8 +68,18 @@ export interface KLineBar {
   volumeLots: number | null;
 }
 
+/** K 线上的一件事：公告或这个主题下的精选新闻，按日期贴在图上。 */
+export interface ChartMarker {
+  date: string;
+  title: string;
+  /** 公告用它的类型（业绩、风险…），新闻是“新闻”。 */
+  kind: string;
+  type: "announcement" | "news";
+}
+
 /** 主题页上这只股票的行情与 K 线。 */
 export interface TopicWatchData {
   quote: WatchlistQuoteView | null;
   bars: KLineBar[];
+  markers: ChartMarker[];
 }

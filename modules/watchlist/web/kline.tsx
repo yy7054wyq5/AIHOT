@@ -1,12 +1,16 @@
-// 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量。
+// 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量，并把这个主题下的新闻和公告按日期贴上去。
+// 鼠标（或手指）划过看某一天：十字线 + 上方的当日数据与当天的事件标题。
 // 自己画 SVG，不引图表库：一份静态图，跟着深浅色主题走，也不增加前端依赖。
-import type { KLineBar } from "./api-types.ts";
+import { useState, type PointerEvent } from "react";
+import type { ChartMarker, KLineBar } from "./api-types.ts";
 
 const WIDTH = 720;
-const PRICE_TOP = 12;
+const PRICE_TOP = 26;
 const PRICE_BOTTOM = 176;
-const VOLUME_TOP = 196;
-const VOLUME_BOTTOM = 248;
+const EVENT_LANE = 186;
+const VOLUME_TOP = 200;
+const VOLUME_BOTTOM = 246;
+const DATE_LINE = 258;
 const LEFT = 8;
 const RIGHT = 66;
 const PLOT_WIDTH = WIDTH - LEFT - RIGHT;
@@ -25,8 +29,21 @@ function line(points: Array<[number, number]>): string {
   return points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
 }
 
-export function KLine({ bars, label }: { bars: readonly KLineBar[]; label: string }) {
+const percent = (value: number): string => `${value > 0 ? "+" : ""}${(value * 100).toFixed(2)}%`;
+const money = (value: number): string => (value >= 1e8 ? `${(value / 1e8).toFixed(2)} 亿` : `${Math.round(value / 1e4)} 万`);
+
+/** 一天的涨跌幅：和上一根收盘比，没有上一根就用开盘。 */
+function dayChange(bars: readonly KLineBar[], index: number): number {
+  const bar = bars[index]!;
+  const base = bars[index - 1]?.close ?? bar.open ?? bar.close;
+  return base ? bar.close / base - 1 : 0;
+}
+
+export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; markers: readonly ChartMarker[]; label: string }) {
+  // 悬浮的那一天；没划过时看最后一根。
+  const [hovered, setHovered] = useState<number | null>(null);
   if (bars.length < 2) return null;
+
   const highs = bars.map((bar) => bar.high ?? bar.close);
   const lows = bars.map((bar) => bar.low ?? bar.close);
   const high = Math.max(...highs);
@@ -34,8 +51,7 @@ export function KLine({ bars, label }: { bars: readonly KLineBar[]; label: strin
   const span = high - low || high * 0.02 || 1;
   const top = high + span * 0.04;
   const bottom = low - span * 0.04;
-  const priceY = (value: number) =>
-    PRICE_BOTTOM - ((value - bottom) / (top - bottom)) * (PRICE_BOTTOM - PRICE_TOP);
+  const priceY = (value: number) => PRICE_BOTTOM - ((value - bottom) / (top - bottom)) * (PRICE_BOTTOM - PRICE_TOP);
 
   const volumes = bars.map((bar) => bar.volumeLots ?? 0);
   const maxVolume = Math.max(...volumes, 1);
@@ -49,16 +65,54 @@ export function KLine({ bars, label }: { bars: readonly KLineBar[]; label: strin
     if (value !== null) maPoints.push([center(index), priceY(value)]);
   });
 
+  const first = bars[0]!.date;
+  const last = bars.at(-1)!.date;
+  // 只画落在图里的事件，按日期归拢。
+  const byDate = new Map<string, ChartMarker[]>();
+  for (const marker of markers) {
+    if (marker.date < first || marker.date > last) continue;
+    byDate.set(marker.date, [...(byDate.get(marker.date) ?? []), marker]);
+  }
+  const indexOfDate = new Map(bars.map((bar, index) => [bar.date, index]));
+
+  const active = hovered !== null && hovered >= 0 && hovered < bars.length ? hovered : bars.length - 1;
+  const activeBar = bars[active]!;
+  const activeMarkers = byDate.get(activeBar.date) ?? [];
+  const change = dayChange(bars, active);
   const ticks = [top, (top + bottom) / 2, bottom];
-  const last = bars.at(-1)!;
+
+  const onPointer = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width) return;
+    const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
+    const index = Math.floor((x - LEFT) / slot);
+    setHovered(index >= 0 && index < bars.length ? index : null);
+  };
 
   return (
     <figure className="mt-4">
+      {/* 悬停信息固定在图上方的同一行：换哪一天只换字，不挪动布局。 */}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-ui-caption">
+        <span className="num font-bold text-ink">{activeBar.date}</span>
+        <span className="num text-ink-2">
+          开 {activeBar.open?.toFixed(2) ?? "—"} 高 {activeBar.high?.toFixed(2) ?? "—"} 低 {activeBar.low?.toFixed(2) ?? "—"} 收 {activeBar.close.toFixed(2)}
+        </span>
+        <span className={`num ${change > 0 ? "text-hot" : change < 0 ? "text-ok" : "text-ink-4"}`}>{percent(change)}</span>
+        <span className="num text-ink-4">成交 {money(activeBar.volumeLots ?? 0)}</span>
+        {activeMarkers.slice(0, 2).map((marker) => (
+          <span key={`${marker.type}-${marker.title}`} className="max-w-full truncate text-ink-3">
+            <span className={marker.kind === "风险" ? "text-hot" : "text-accent"}>{marker.kind}</span> {marker.title}
+          </span>
+        ))}
+      </div>
+
       <svg
-        viewBox={`0 0 ${WIDTH} 260`}
-        className="h-auto w-full"
+        viewBox={`0 0 ${WIDTH} 270`}
+        className="mt-1 h-auto w-full"
         role="img"
-        aria-label={`${label} 近 ${bars.length} 个交易日 K 线，最新收盘 ${last.close.toFixed(2)}`}
+        aria-label={`${label} 近 ${bars.length} 个交易日 K 线，最新收盘 ${last}`}
+        onPointerMove={onPointer}
+        onPointerLeave={() => setHovered(null)}
       >
         {ticks.map((value) => (
           <g key={`tick-${value}`}>
@@ -100,13 +154,39 @@ export function KLine({ bars, label }: { bars: readonly KLineBar[]; label: strin
           <path d={line(maPoints)} fill="none" className="stroke-accent" strokeWidth="1.4" strokeLinejoin="round" />
         ) : null}
 
+        {/* 事件点：新闻在顶部一列，公告在成交量上方一列；风险类公告用红色。 */}
+        {[...byDate].map(([date, list]) => {
+          const index = indexOfDate.get(date);
+          if (index === undefined) return null;
+          const news = list.find((marker) => marker.type === "news");
+          const announcement = list.find((marker) => marker.type === "announcement");
+          return (
+            <g key={`event-${date}`}>
+              {news ? <circle cx={center(index)} cy={12} r={2.2} className="fill-ink-3" /> : null}
+              {announcement ? (
+                <circle
+                  cx={center(index)} cy={EVENT_LANE} r={2.6}
+                  className={announcement.kind === "风险" ? "fill-hot" : "fill-accent"}
+                />
+              ) : null}
+            </g>
+          );
+        })}
+
+        {hovered !== null ? (
+          <line
+            x1={center(active)} x2={center(active)} y1={PRICE_TOP} y2={VOLUME_BOTTOM}
+            className="stroke-line-strong" strokeWidth="1"
+          />
+        ) : null}
+
         <line x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={VOLUME_BOTTOM} y2={VOLUME_BOTTOM} className="stroke-line" strokeWidth="1" />
         <text x={LEFT} y={VOLUME_TOP - 6} className="fill-accent text-ui-micro-8">MA20</text>
-        <text x={LEFT} y={VOLUME_BOTTOM + 10} className="fill-ink-4 text-ui-micro-8">{bars[0]!.date}</text>
-        <text x={LEFT + PLOT_WIDTH} y={VOLUME_BOTTOM + 10} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last.date}</text>
+        <text x={LEFT} y={DATE_LINE} className="fill-ink-4 text-ui-micro-8">{first}</text>
+        <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。图上圆点标出这个主题的精选新闻（上）和自选股公告（下，红点为风险类），划过看当天的数据和标题。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );

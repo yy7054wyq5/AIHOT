@@ -1,17 +1,20 @@
 // 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大，附一张近 120 日的 K 线。
 // 既没有行情也没有日线时不占位置（shows 返回 false），页面和以前一样。
 import type { TopicPagePart } from "@aihot/web/modules";
-import type { KLineBar, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
+import type { ChartMarker, KLineBar, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
 import { KLine } from "./kline.tsx";
 
 function dataOf(data: unknown): TopicWatchData | null {
   if (!data || typeof data !== "object") return null;
-  const value = data as { quote?: unknown; bars?: unknown };
+  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown };
   const quote = value.quote && typeof (value.quote as WatchlistQuoteView).code === "string"
     ? (value.quote as WatchlistQuoteView)
     : null;
   const bars = Array.isArray(value.bars) ? (value.bars as KLineBar[]).filter((bar) => typeof bar?.date === "string" && typeof bar?.close === "number") : [];
-  return quote || bars.length ? { quote, bars } : null;
+  const markers = Array.isArray(value.markers)
+    ? (value.markers as ChartMarker[]).filter((marker) => typeof marker?.date === "string" && typeof marker?.title === "string")
+    : [];
+  return quote || bars.length ? { quote, bars, markers } : null;
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -58,7 +61,7 @@ export default {
     return (
       <div>
         {value.quote ? <Quote quote={value.quote} /> : null}
-        <KLine bars={value.bars} label={topic.name} />
+        <KLine bars={value.bars} markers={value.markers} label={topic.name} />
       </div>
     );
   },
