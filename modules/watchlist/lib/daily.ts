@@ -80,7 +80,7 @@ export async function readDaily(code: string, days = 800): Promise<DailyBar[]> {
 }
 
 /** 最近 limit 根日线，按时间正序。K 线图和主题页要的是根数，不是日历天数。 */
-export async function readRecentDaily(code: string, limit = 130): Promise<DailyBar[]> {
+export async function readRecentDaily(code: string, limit = 120): Promise<DailyBar[]> {
   const rows = await sql<{ trade_date: string; open: number | null; high: number | null; low: number | null; close: number; volume_lots: number | null }[]>`
     SELECT * FROM (
       SELECT to_char(trade_date, 'YYYY-MM-DD') AS trade_date, open, high, low, close, volume_lots
