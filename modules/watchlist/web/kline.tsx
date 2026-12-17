@@ -39,6 +39,12 @@ function dayChange(bars: readonly KLineBar[], index: number): number {
   return base ? bar.close / base - 1 : 0;
 }
 
+/** 新闻点：事件让票涨了标红、跌了标绿，没有时刻或还没有日线时保持灰色。 */
+function newsFill(marker: ChartMarker): string {
+  if (marker.change === null || marker.change === 0) return "fill-ink-3";
+  return marker.change > 0 ? "fill-hot" : "fill-ok";
+}
+
 export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; markers: readonly ChartMarker[]; label: string }) {
   // 悬浮的那一天；没划过时看最后一根。
   const [hovered, setHovered] = useState<number | null>(null);
@@ -105,7 +111,9 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
           </span>
         ))}
         <span className="ml-auto flex items-center gap-3 text-ui-micro-8 text-ink-4">
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink-3" />新闻</span>
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />新闻涨</span>
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ok" />新闻跌</span>
+          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink-3" />新闻无时间</span>
           <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-accent" />公告</span>
           <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />风险</span>
           <span className="flex items-center gap-1"><span className="h-px w-3 bg-accent" />MA20</span>
@@ -168,7 +176,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
           const announcement = list.find((marker) => marker.type === "announcement");
           return (
             <g key={`event-${date}`}>
-              {news ? <circle cx={center(index)} cy={12} r={2.6} className="fill-ink-3" /> : null}
+              {news ? <circle cx={center(index)} cy={12} r={2.6} className={newsFill(news)} /> : null}
               {announcement ? (
                 <circle
                   cx={center(index)} cy={EVENT_LANE} r={2.6}
@@ -191,7 +199,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方），划过看当天的数据和标题。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );

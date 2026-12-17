@@ -75,6 +75,8 @@ export interface ChartMarker {
   /** 公告用它的类型（业绩、风险…），新闻是“新闻”。 */
   kind: string;
   type: "announcement" | "news";
+  /** 事件有发布时刻时，它对应交易日的收盘涨跌（小数：0.012 是 +1.2%）；没有时刻或还没有日线时是 null。 */
+  change: number | null;
 }
 
 /** 主题页上这只股票的行情与 K 线。 */

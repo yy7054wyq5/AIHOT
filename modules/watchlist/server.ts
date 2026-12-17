@@ -3,12 +3,12 @@
 import { z } from "zod";
 import { defineServerModule } from "@aihot/backend/modules";
 import { ingestItems } from "@aihot/backend/ingest/items";
-import { beijingStamp } from "@aihot/contracts/time";
+import { beijingDate, beijingStamp } from "@aihot/contracts/time";
 import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
 import type { ChartMarker, KLineBar } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
-import { classifyAnnouncement } from "./lib/stats.ts";
+import { classifyAnnouncement, eventMove } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
@@ -183,10 +183,11 @@ export default defineServerModule({
         for (const event of events) {
           if (!event.title) continue;
           (announcements[event.code] ??= []).push({
-            date: event.publishedAt.toISOString().slice(0, 10),
+            date: beijingDate(event.publishedAt),
             title: event.title,
             kind: classifyAnnouncement(event.title),
             type: "announcement",
+            change: null,
           });
         }
         return { quotes, bars: Object.fromEntries(bars), announcements };
@@ -200,10 +201,11 @@ export default defineServerModule({
         if (!quote && !bars.length) return null;
         // 主题下已精选的新闻也贴上去：政策和产业催化大多不挂在某只股票名下，只能从主题成员里取。
         const news: ChartMarker[] = members.slice(0, 60).map((member) => ({
-          date: member.at.toISOString().slice(0, 10),
+          date: beijingDate(member.publishedAt ?? member.at),
           title: member.title,
           kind: "新闻",
           type: "news" as const,
+          change: eventMove(bars, member.publishedAt),
         }));
         const markers = [...(data.announcements?.[stock.code] ?? []), ...news];
         return { recheck: [], part: () => ({ quote, bars, markers }) };

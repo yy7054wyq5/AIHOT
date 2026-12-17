@@ -1,5 +1,7 @@
 // 事件后的表现：拿公告发布前最后一个交易日的收盘价作基准，算 D+1、D+3、D+5 的收益，
 // 再减掉同期沪深300 的收益，得到超额。只做描述统计，不推断因果，也不给买卖结论。
+import { beijingDate } from "@aihot/contracts/time";
+
 export interface Bar {
   /** YYYY-MM-DD。 */
   date: string;
@@ -45,6 +47,27 @@ export function eventOutcomes(bars: readonly Bar[], benchmark: readonly Bar[], e
     excess[horizon] = value - (benchTarget.close / benchBase.close - 1);
   }
   return { base: base.date, ret, excess };
+}
+
+const DAY_MS = 86_400_000;
+const BEIJING_MS = 8 * 3600_000;
+/** A 股 15:00 收盘（北京时间），按当天 0 点起的分钟数。 */
+const CLOSE_MINUTES = 15 * 60;
+
+/**
+ * 一条带时刻的事件对应哪个交易日的收盘涨跌：交易日 15:00 前发布的落在当天，15:00 后或非交易日发布的落到下一个交易日，
+ * 拿落到的交易日收盘和它前一个交易日收盘比。只有日期（北京时间整 0 点）或日线还没到那一天的，返回 null。
+ */
+export function eventMove(bars: readonly Bar[], at: Date | null): number | null {
+  if (!at) return null;
+  const sinceMidnight = (at.getTime() + BEIJING_MS) % DAY_MS;
+  if (sinceMidnight === 0) return null;
+  const day = beijingDate(at);
+  let index = sinceMidnight < CLOSE_MINUTES * 60_000 ? bars.findIndex((bar) => bar.date === day) : -1;
+  if (index < 0) index = bars.findIndex((bar) => bar.date > day);
+  if (index <= 0) return null;
+  const base = bars[index - 1]!.close;
+  return base > 0 ? bars[index]!.close / base - 1 : null;
 }
 
 export interface Summary {

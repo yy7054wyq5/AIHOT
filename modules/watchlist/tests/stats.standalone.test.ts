@@ -1,7 +1,7 @@
 // 事件研究的算法：基准价取事件前最后一个交易日，收益要减掉同期沪深300，样本不足时不能假装有结论。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyAnnouncement, eventDays, eventOutcomes, splitByTime, summarize } from "../lib/stats.ts";
+import { classifyAnnouncement, eventDays, eventMove, eventOutcomes, splitByTime, summarize } from "../lib/stats.ts";
 
 const bars = [
   { date: "2026-12-01", close: 10 },
@@ -48,6 +48,17 @@ test("a horizon the data does not reach stays empty instead of borrowing a later
 test("an event with no trading day before it has no outcome", () => {
   assert.equal(eventOutcomes(bars, benchmark, "2026-12-01"), null);
   assert.equal(eventOutcomes([], benchmark, "2026-12-03"), null);
+});
+
+test("a timed event moves the trading day it lands on: before 15:00 that day, after or on a closed day the next", () => {
+  assert.equal(eventMove(bars, new Date("2026-12-03T14:59:00+08:00")), 11 / 10.5 - 1);
+  assert.equal(eventMove(bars, new Date("2026-12-03T15:00:00+08:00")), 10.45 / 11 - 1);
+  // 2026-12-05 是周六，落到周一 12-07。
+  assert.equal(eventMove(bars, new Date("2026-12-05T10:00:00+08:00")), 11.55 / 10.45 - 1);
+  // 只有日期（北京时间整 0 点）、没有下一个交易日，都不给涨跌。
+  assert.equal(eventMove(bars, new Date("2026-12-03T00:00:00+08:00")), null);
+  assert.equal(eventMove(bars, new Date("2026-12-09T15:30:00+08:00")), null);
+  assert.equal(eventMove(bars, null), null);
 });
 
 test("summaries describe the sample they were given", () => {
