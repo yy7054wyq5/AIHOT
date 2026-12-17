@@ -16,6 +16,8 @@ test("search results drop quote pages and rows without a usable title or date", 
   const hits = parseSearchHits({
     results: [
       { title: "龙源电力（sz001289）行情走势", url: "https://www.stcn.com/quotes/index/sz001289.html", date: "2026-12-16T16:00:00+00:00" },
+      { title: "浙江祥源文旅股份有限公司 600576", url: "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml", date: "2026-12-16T16:00:00+00:00" },
+      { title: "（上接1版）政策落地见效", url: "https://paper.cnstock.com/html/2026-12/16/content_2302910.htm", date: "2026-12-16T16:00:00+00:00" },
       { title: "龙源电力拟增资控股子公司 4.26 亿元", url: "https://emweb.securities.eastmoney.com/BusinessAnalysis/x", date: "2026-12-16T16:00:00+00:00" },
       { title: "   ", url: "https://example.com/a", date: "2026-12-16T16:00:00+00:00" },
       { title: "没有日期的报道标题", url: "https://example.com/b" },

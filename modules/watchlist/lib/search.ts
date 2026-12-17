@@ -30,8 +30,8 @@ const THEME_QUERIES = [
 ];
 
 /** 行情页、个股资料页这些不是新闻，标题或网址命中就丢掉。 */
-const QUOTE_PAGE_TITLE = /行情|走势|概览|主营|经营评述|股价|个股|实时|F10/;
-const QUOTE_PAGE_URL = /\/(?:quotes|stockcalendar|BusinessAnalysis|IndustryAnalysis|vCB_AllBulle)\b|\/stock\/ab-|\/search\?/i;
+const QUOTE_PAGE_TITLE = /行情|走势|概览|主营|经营评述|股价|个股|实时|F10|查询结果|^（上接/;
+const QUOTE_PAGE_URL = /\/(?:quotes|stockcalendar|BusinessAnalysis|IndustryAnalysis|vCB_AllBulle|assortment\/stock)\b|\/stock\/ab-|\/search\?/i;
 
 export interface SearchHit {
   title: string;
