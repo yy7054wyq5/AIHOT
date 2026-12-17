@@ -1,23 +1,13 @@
-# 把它改成你的行业
+# 站点配置
 
-这份仓库默认是一个“AI 行业”的示例站：示范信源是一批公开的 AI 资讯源，精选口味是 AIHOT 在 AI 领域调了很久的那一套。要把它变成“法律热点”“HR 热点”“黄金热点”，要改的东西几乎都在 [`site/`](../site/)（这个站自己的名字、文案、品牌和页面）和 [`industry/`](../industry/)（行业的分类、信源、提示词和门槛）这两个文件夹里，代码基本不用动。
-
-如果你用 Claude Code、Codex 这类 Agent，可以把下面这段直接发给它，然后回答它的问题：
-
-```text
-请读 AGENTS.md 和 docs/customize.md，把这个站改成「XX 行业」的热点站。
-我关心的是：……（写你想盯的信源、你觉得什么消息重要、什么不重要，越具体越好）。
-改完帮我跑 npm run typecheck、npm test 和 node scripts/smoke.ts，并告诉我还需要我自己决定哪些事。
-```
-
-下面是它（或者你）要做的事，按顺序。
+这个站自己的东西几乎都在 [`site/`](../site/)（站名、文案、品牌、页面）和 [`industry/`](../industry/)（分类、信源、提示词和门槛）这两个文件夹里，代码一般不用动。下面是每一项的位置和要注意的联动，按顺序看。
 
 ## 1. 站名和文案：`site/site.ts`
 
 [`site/site.ts`](../site/site.ts) 的每个导出项和字段旁边都写了直接注释（用在哪里、能不能留空、默认值什么意思），从上往下按注释改即可；改完重新构建（`docker compose up -d --build`）前后端一起生效。跨文件或上线后要注意的只有这几条：
 
 - **站点地址不在 `site.ts` 里**：部署时用环境变量 `SITE_URL` 设置（`SITE.defaultUrl` 只是没设 `SITE_URL` 时的本地兜底）。
-- **一起改的名字**：改 `SITE.name` 时顺手把 `SITE.organization.name`（给搜索引擎看的结构化数据）一起改掉；`SITE.crawlerName` 写你自己的抓取标识，别冒用别人的站名。
+- **一起改的名字**：改 `SITE.name` 时顺手把 `SITE.organization.name`（给搜索引擎看的结构化数据）一起改掉；`SITE.crawlerName` 写自己的抓取标识，别冒用别人的站名。
 - **上线或有人接入后不要再改的标识**：`SITE.mcpPrefix`（MCP 工具名前缀）、`PUBLIC_CATEGORIES`（公开接口与订阅源的类别合并和改名）、`ABOUT.termsAnchor`（外部写死过的锚点）；`SITE.interfaceVersion` 只升不降，改了已有公开字段或含义时升主版本。
 - **出刊时间写整点或半点**：`EDITION_TIMES`（北京时间 `HH:mm`）由每半小时一次的排程检查，日报窗口、缺期告警和各处时间文案都读它。
 - **导航隐藏的范围**：`NAV.hidden` 目前只开放 `"/hot"` 和 `"/topics"`（一并处理侧栏、底栏、“我的”页、返回链接、面包屑，以及隐藏 `"/hot"` 时的首页热点条和事件页名次；直接打开地址仍能访问）。
@@ -29,14 +19,14 @@
 
 - **网址里的 `key` 上线后不改**：`CATEGORIES` 的 `key` 会进网址和订阅地址（`/all?category=`、`/feed/category/<key>.xml`）。要让某一类在公开接口、RSS 和 MCP 里并进另一类发布（网页上仍分开），在 `site/site.ts` 的 `PUBLIC_CATEGORIES` 里配。
 - **和提示词同步**：改了 `CATEGORIES`、标签词表或 `ITEM_TYPES`，要同步改 `industry/prompts/structure.md`（归类原则与标签规则）、`content-understanding.md`（内容类型枚举）和 `selection-score.md`（各内容类型的五维权重表）。
-- **不需要防张冠李戴时可清空**：`IDENTITY_LEXICON`、`PUBLISHER_DOMAINS`、`IDENTITY_CONTEXT_ALIASES` 用来保证标题摘要里提到的公司在原文里出现过；你的行业不需要这项检查时设为空数组 `[]`。
+- **不需要防张冠李戴时可清空**：`IDENTITY_LEXICON`、`PUBLISHER_DOMAINS`、`IDENTITY_CONTEXT_ALIASES` 用来保证标题摘要里提到的公司在原文里出现过；不需要这项检查时设为空数组 `[]`。
 - **`industry/topics.json`**（主题目录 `/topics`）：站点启动时读取，改完重新构建（`docker compose up -d --build`）生效。分 `company`（公司与机构）、`field`（方向）、`genre`（内容形态）三组，`slug` 上线后不要改：
   - `company` 主题用 `entityId`（`ENTITIES` 的 id）收以这家公司为主体的报道；一篇报道的主体有几家公司时，标题里点了它的名才算。可选 `aliases`：搜索框里只搜这个词，也能找出这家公司的报道。
   - `field` 和 `genre` 主题用 `tags` 收打了这些标签的报道。
 
 ## 3. 信源：`industry/sources.json`
 
-这是首次启动时导入的示范信源，已经存在的不会被覆盖；之后每次启动只补上文件里有、库里还没有的，从文件里删掉的不会从库里删（不要的在后台暂停）。上线后更常用的是后台“信源”页：能新建、试抓、调频率、暂停、看失败原因。
+这是首次启动时导入的信源，已经存在的不会被覆盖；之后每次启动只补上文件里有、库里还没有的，从文件里删掉的不会从库里删（不要的在后台暂停）。更常用的是后台“信源”页：能新建、试抓、调频率、暂停、看失败原因。
 
 每个信源的关键字段：
 
@@ -50,18 +40,18 @@
 | `site_fulltext` | 站内能不能展示全文。**默认关**：只展示摘要和原文链接。只有来源明确允许时才打开 |
 | `syndicate_fulltext` | 全文 RSS 能不能带正文。**默认关**；只在站内也展示全文时生效，来源明确允许转载时才打开 |
 
-中国大陆的很多行业，一手信息在公众号上。公众号信源需要极致了（Dajiala）的 key，按请求计费，有预算熔断。
+中国大陆的很多一手信息在公众号上。公众号信源需要极致了（Dajiala）的 key，按请求计费，有预算熔断。
 
 ## 4. 精选标准：`industry/prompts/`
 
-这是最值得花时间的一步：你对这个行业的判断经验就写在这里。
+评分标准就是站里对“什么消息重要”的判断，写在这里。
 
 | 文件 | 作用 |
 |---|---|
 | `prefilter.md` | 预筛：这条资料是不是这个行业的事。宽召回，只拦明显无关的 |
 | `selection-score.md` | **评分标准**：给 0–100 分。里面有内容类型、五个维度、各类型的权重、必须正常评价的价值、必须压住的噪声 |
 | `content-understanding.md` | 入选和接近入选内容的写法：中文标题、答案先行的摘要、推荐理由（它也会给标签，但页面上的分类和标签来自 `structure.md`） |
-| `rules-domain.md` | 行业术语的翻译与保留规则（示例是 AI 术语：LLM 译作大语言模型、Token 保留英文……） |
+| `rules-domain.md` | 行业术语的翻译与保留规则（LLM 译作大语言模型、Token 保留英文……） |
 | `mend-wording.md` | 改用词：标题、摘要、推荐理由用了 `industry/wording.ts` 里列出的词时，让模型只改这些词 |
 | `summarize-*.md` | 其他内容的标题摘要写法 |
 | `structure.md` | 分类、标签、主体公司，判断是一条具体新闻还是讲多件事的综合稿，抽出新闻的事实（谁、做了什么、对什么，附原文出处和前提条件）。页面上的分类和标签、主题页、事件归组和日报都靠它 |
@@ -70,21 +60,19 @@
 | `report-period.md`、`report-period-sections.md` | 周报月报的总述和栏目导读（日报按规则编排，不用提示词） |
 | `translate-*.md` | 全文翻译 |
 
-你的站有读者文字里不用的词（夸张的说法、方言词、读者看不懂的行话），写进 `industry/wording.ts`：每项是一个正则和改法。写完标题、摘要和推荐理由后逐个查，用了就让模型只改这些词一次（模型步骤“改用词”，环境变量 `WORDING_MODEL` 可以单独选模型）；改完数字有变、标题摘要变空，或模型服务拒绝改写，就保留原文字。词表空着就不查，也不多调用，模型服务拒绝服务时的告警里也不列这一步。
+读者文字里不用的词（夸张的说法、方言词、读者看不懂的行话），写进 `industry/wording.ts`：每项是一个正则和改法。写完标题、摘要和推荐理由后逐个查，用了就让模型只改这些词一次（模型步骤“改用词”，环境变量 `WORDING_MODEL` 可以单独选模型）；改完数字有变、标题摘要变空，或模型服务拒绝改写，就保留原文字。词表空着就不查，也不多调用，模型服务拒绝服务时的告警里也不列这一步。
 
 提示词里用 `{{siteName}}` 指代站名，`{{> 文件名}}` 引用另一份提示词。改提示词不用改代码。
 
-**建议的做法**：先保留结构（五个维度加权、噪声压制规则、安全边界），只把“什么算重要”“什么算噪声”的例子换成你的行业。比如法律行业，“新法规正式公布、重要判决、监管处罚”应该正常评价，“律所营销软文、课程广告”要压住。
+改的时候保留结构（五个维度加权、噪声压制规则、安全边界），替换的是“什么算重要”“什么算噪声”的例子。
 
 ## 5. 门槛与校准：`industry/selection.ts`
 
-两次评分之和 ≥ 2 × 门槛才够分（够分的还要过归组时的去重，见 [精选与校准](selection.md)）。默认门槛（T1 60、T1_5 65、T2 76）是 AIHOT 在 AI 领域校准出来的。`classes` 是抬高门槛的信源类别（示例是 AI 行业的“生态与基础设施”“评测榜单”，换行业时换成你的类别或删空），`browseFloor` 是浏览“全部动态”的最低分（默认 40）。换了行业和提示词，需要重新校准：
+两次评分之和 ≥ 2 × 门槛才够分（够分的还要过归组时的去重，见 [精选与校准](selection.md)）。现有门槛（T1 60、T1_5 65、T2 76）是这个站一直用的，偏严。`classes` 是抬高门槛的信源类别，`browseFloor` 是浏览“全部动态”的最低分（默认 40）。改了评分标准或门槛，要重新校准：
 
-1. 从你的信源里挑 100–200 条资料，自己标“该选 / 不该选”，存成 `.data/gold.jsonl`（格式见 [精选与校准](selection.md)，`industry/gold.example.jsonl` 有两条示例）。
+1. 挑 100–200 条资料，自己标“该选 / 不该选”，存成 `.data/gold.jsonl`（格式见 [精选与校准](selection.md)，`industry/gold.example.jsonl` 有两条示例）。
 2. 运行 `node --env-file=.env scripts/eval-selection.ts --gold .data/gold.jsonl`，看准确率、查准率、查全率，和不同门槛下的结果。
 3. 在后台 SelectBench 里逐条看判错的资料，回去改评分提示词或门槛，再跑一遍。
-
-这一步决定了你的站“选得准不准”。
 
 ## 6. 品牌：`site/brand/`
 
@@ -92,32 +80,30 @@
 - `Logo.tsx`：网页左上角的站名标志，默认用站名文字排出来；有自己的 Logo，把 `Wordmark` 换成你的 SVG，参数保持不变。
 - `wordmark.svg`、`wordmark-dark.svg`（可选）：分享图和海报上的字标，深色版用在深色的分享图上；没有就用站名文字。
 - 分享图的字体（可选，放在 `assets/og-fonts/`）：分享图用 Noto Sans SC 子集（GB2312 + 基本拉丁），繁体、日文汉字、假名、韩文和带变音符的拉丁字母会画不出来。信源有这些文字时，放进 `<名字>-400.ttf` 和 `<名字>-700.ttf`，缺的字依次从这些字体里取（按文件名排序）；换了字体要重启服务，分享图缓存随之换新。不放就和原来一样。
-- `nameplates/`：日报、周报、月报页顶部的报头字（比如“AI日报”）。换了行业词以后重新生成：
+- `nameplates/`：日报、周报、月报页顶部的报头字。报头字换了以后重新生成：
   ```bash
   npm pack @fontsource/noto-sans-sc@5.3.0 && tar xzf fontsource-noto-sans-sc-5.3.0.tgz
   node scripts/nameplates.ts package
   ```
 - 关于页的二维码：先在 `site.ts` 的 `ABOUT.maker` 写好作者块，并写上 `wechat`、`feishu` 卡片（标题和说明）；再在后台“设置 → 关于页二维码”上传图片，或者把图片放进 `site/brand/contact/`，文件名以 `qr-wechat`、`qr-feishu` 开头，格式是 png、jpg 或 webp。作者块、卡片或图片缺一样，那张二维码就不显示。
 
-请不要使用 AIHOT 的名字和 Logo。
-
 读者可以在“我的”页将字体从“默认字体”改为“浏览器默认字体”。后一项使用读者在浏览器中设置的标准字体，覆盖普通正文、表单和动态图表文字；代码仍用等宽字体，Logo、报头字和分享图片仍按站点品牌显示。字体选择只在当前浏览器保存，不转换简繁体。收藏页的版本 1 备份增加了可选的 `font` 字段，旧备份仍可导入；导入不会覆盖读者已经选择的浏览器字体。
 
 ## 7. 页面文案：`site/pages/`、`site/public/`、`site/changelog.json`
 
-- `pages/terms.md`、`pages/privacy.md`：使用规则和隐私说明。**现在是模板**，上线前按你的实际情况改写，必要时请专业人士看一下。
+- `pages/terms.md`、`pages/privacy.md`：使用规则和隐私说明，内容由站主确认，改了要重新构建。
 - `public/`：网站根目录上的四个固定文件，替换占位符后发布：`robots.txt`、`manifest.webmanifest`（装到手机桌面时的名字和图标）、`openapi-v1.json`（公开 API 的说明），以及可选的 `.well-known/security.txt`（安全问题的联系方式）。只发布这四个文件，放进去的其他文件不会出现在网站上；没有的文件访问时是 404。文件里可以写这些占位符：`{{siteName}}`、`{{siteUrl}}`、`{{description}}`、`{{tagline}}`、`{{locale}}`，出刊时间 `{{dailyTime}}`、`{{weeklyTime}}`、`{{monthlyTime}}`，公开接口版本 `{{version}}`，逗号分隔的公开分类 `{{categoryList}}`；JSON 文件里 `enum` 或 `examples` 列表中的 `"{{categories}}"` 会换成公开分类的 key 列表。
-- `changelog.json`：更新日志。自带一条“网站上线”示例，上线前把它的 `date`、`time` 和 `latestVersion` 改成你的上线时间；示例正文里的框架署名（“用 AIHOT 开源框架搭起了这个站”）同样可留可删。新条目写在最前面，把 `latestVersion` 改成它的日期和时间。`kind` 是“更新”“优化”“公告”“下线”之一；要读者一定看到的加 `"urgent": true`（红色，标“重要”）。
+- `changelog.json`：更新日志。新条目写在最前面，把 `latestVersion` 改成它的日期和时间。`kind` 是“更新”“优化”“公告”“下线”之一；要读者一定看到的加 `"urgent": true`（红色，标“重要”）。
 
 ## 8. 模型和部署
 
-- 模型：`.env` 里的 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`，任何 OpenAI 兼容接口都行，所有步骤默认都用它。`site/models.ts` 列出具名的模型（各用自己的地址和密钥环境变量）和每一步默认用哪个；部署时还可以用环境变量（见 `.env.example`）或后台“模型与评测”页逐步改选。用推理模型（先想再答）时给它留出推理的额度：默认模型设 `LLM_REASONING_TOKENS`，具名模型在 `site/models.ts` 里写 `reasoningTokens`；不留的话推理会把每一步的输出额度用光，答案为空，每次调用都失败。 评分预设还可写 `scoreCall: { temperature, maxTokens, timeoutMs }`，分别控制温度、输出额度和超时毫秒；示例评分预设已明确配置这些值。备用模型的 `fallbackFor` 按能力名指定它接替的主模型，须先用自己的资料评测这组组合；示例站默认没有备用组合。
+- 模型：`.env` 里的 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`，任何 OpenAI 兼容接口都行，所有步骤默认都用它。`site/models.ts` 列出具名的模型（各用自己的地址和密钥环境变量）和每一步默认用哪个；部署时还可以用环境变量（见 `.env.example`）或后台“模型与评测”页逐步改选。用推理模型（先想再答）时给它留出推理的额度：默认模型设 `LLM_REASONING_TOKENS`，具名模型在 `site/models.ts` 里写 `reasoningTokens`；不留的话推理会把每一步的输出额度用光，答案为空，每次调用都失败。 评分预设还可写 `scoreCall: { temperature, maxTokens, timeoutMs }`，分别控制温度、输出额度和超时毫秒。备用模型的 `fallbackFor` 按能力名指定它接替的主模型，须先用自己的资料评测这组组合。
 - 本地模型：装了 Ollama 就用它的 OpenAI 兼容入口。站点和 Ollama 在同一个 WSL 或同一台机器时是 `http://127.0.0.1:11434/v1`（`docker compose` 里跑也行，同一个 WSL 就是同一个回环地址）；只有分处两台机器时才填局域网地址——WSL2 的 localhost 转发只在 Windows 侧有效，macOS 上的站点连不到 WSL 的 11434。在 `site/models.ts` 加一个预设（示例里的 `ollama-qwen3-8b`），把它派给高频、判断要求不高的步骤（预筛、聚类、聚类复核、翻译），评分和写作留给付费的头号模型。派法有两种：写进 `.env` 的 `PREFILTER_MODEL`、`GROUP_MODEL`、`GROUP_REVIEW_MODEL`、`TRANSLATE_MODEL`（只影响这次部署，仓库里的测试仍用各自的假服务），或者写进 `site/models.ts` 的 `DEFAULTS`（站点级默认；引擎测试假定所有步骤都由它自己的假服务回答，改它要一并改测试）。本地模型不计费，但慢、上下文小，`jsonMode` 不支持时把它关掉；qwen3 这类先想再答的模型要给 `reasoningTokens` 留额度。
 - 部署：见 [部署](deploy.md)。
 
 ## 9. 自选股：`modules/watchlist/`
 
-盯几只股票是该站自己的功能，不在框架里，做成了一个模块（`modules/watchlist/`，见 [架构](architecture.md#模块)）：
+盯几只股票是站自己的功能，不在共享的框架代码里，做成了一个模块（`modules/watchlist/`，见 [架构](architecture.md#模块)）：
 
 | 它做什么 | 在哪 |
 |---|---|
@@ -127,7 +113,7 @@
 | 看板 `/watchlist`、自选股主题页上的行情块与 K 线 | `modules/watchlist/web/` |
 | 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
 
-**事件后表现（只给我自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考；还会按时间 70/30 切一遍做样本外检验——样本内看着有效、样本外消失的，就是噪声。第一次用要先补数据：
+**事件后表现（只给自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考；还会按时间 70/30 切一遍做样本外检验——样本内看着有效、样本外消失的，就是噪声。第一次用要先补数据：
 
 ```bash
 node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 1100   # 回填历史公告（只写库，不进精选、不调模型）
@@ -140,17 +126,17 @@ node --env-file=.env modules/watchlist/scripts/signals.ts --refresh             
 
 公告的正文是 PDF：worker 能跑 `python3 -c "import pypdf"` 就把文字一起推给精选，读不出来就只推标题，评分照样能过。行情来自公开接口，可能延迟，页面上写了“不构成投资建议”；休市时不动快照，显示上一个交易日的收盘价。
 
-第一次跑会读最近 3 天的公告；超过 48 小时的按框架的旧文规则归档，不进精选、不推送。
+第一次跑会读最近 3 天的公告；超过 48 小时的按旧文规则归档，不进精选、不推送。
 
 ## 改完以后检查
 
 ```bash
 npm run typecheck
-DATABASE_URL=postgres://…/myhot_test npm test     # 库名必须以 _test 或 _ci 结尾，数据库账号要能建库
+DATABASE_URL=postgres://…/ashare_test npm test     # 库名必须以 _test 或 _ci 结尾，数据库账号要能建库
 npm run build -w @aihot/web && npm run test:web
 node scripts/smoke.ts --base http://localhost:3000   # 站点跑起来以后
 ```
 
-改写提示词、重新校准门槛不会让测试失败：测试按每一步实际渲染出的提示词认请求，门槛从 `industry/selection.ts` 读。`tests/` 里有些测试用的是示例行业的分类、标签和公司（比如 `ai-models`、“模型发布”、Anthropic）。改了 `industry/taxonomy.ts` 以后这些测试会失败，把例子换成你行业里的对应项即可，测的规则本身不用改。
+改写提示词、重新校准门槛不会让测试失败：测试按每一步实际渲染出的提示词认请求，门槛从 `industry/selection.ts` 读。`tests/` 里有些测试用的是分类、标签和公司的示例（比如 `ai-models`、“模型发布”、Anthropic），改了 `industry/taxonomy.ts` 以后这些测试会失败，把例子换成对应的项即可，测的规则本身不用改。
 
 然后打开网站看一眼首页、全部动态、日报、主题页和关于页，再去后台“信源”页看信源是不是都抓成功了。
