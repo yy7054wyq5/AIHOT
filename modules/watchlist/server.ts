@@ -1,6 +1,7 @@
 // 自选股的监控：每五分钟抓一次巨潮公告，交易时段每五分钟抓一次行情。
 // 公告走框架的外部推送入口（ingest/items），和别人的脚本推的一样进判重、评分和归组；行情只喂这个模块自己。
 import { z } from "zod";
+import { sql } from "@aihot/backend/db";
 import { defineServerModule } from "@aihot/backend/modules";
 import { ingestItems } from "@aihot/backend/ingest/items";
 import { beijingDate, beijingStamp } from "@aihot/contracts/time";
@@ -8,6 +9,7 @@ import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
 import type { ChartMarker, KLineBar } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
+import { collectSearch } from "./lib/search.ts";
 import { classifyAnnouncement, eventMove } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
@@ -22,6 +24,8 @@ const QUOTES_CRON = "*/5 9-15 * * 1-5";
 const DAILY_CRON = "35 15 * * 1-5";
 /** 每次最多推进精选的公告条数，和外部推送入口的上限一致。 */
 const MAX_ITEMS = 50;
+/** DeepSeek 搜索补信源：一天四次，避开整点的采集和处理。 */
+const SEARCH_CRON = "15 8,12,16,20 * * *";
 
 export interface CollectResult {
   created?: number;
@@ -132,7 +136,17 @@ export default defineServerModule({
     { name: "watchlist.announcements", cron: ANNOUNCEMENTS_CRON, run: () => collectAnnouncements() },
     { name: "watchlist.quotes", cron: QUOTES_CRON, run: () => collectQuotes() },
     { name: "watchlist.daily", cron: DAILY_CRON, run: () => collectDaily() },
+    { name: "watchlist.search", cron: SEARCH_CRON, run: () => collectSearch() },
   ],
+  // 搜索结果的回执留着诊断和重试，30 天后压成标记；每条搜索的窗口键不会再用到它。
+  retention: async (now) => {
+    const archived = await sql`
+      UPDATE receipts SET response = ${sql.json({ _archived: true })}
+      WHERE service = 'deepseek' AND purpose = 'search_feed' AND status = 'completed'
+        AND coalesce(completed_at, created_at) < ${new Date(now.getTime() - 30 * 86_400_000)}
+        AND response IS NOT NULL AND NOT (response @> '{"_archived":true}'::jsonb)`;
+    return { archivedSearchReceipts: archived.count };
+  },
   http: (app) => {
     // 网页、Agent 和主题页的部件读同一份快照；一分钟够新，也不让行情接口被页面拖垮。
     app.get("/api/site/watchlist/quotes", async (_req, reply) => {

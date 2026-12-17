@@ -1,5 +1,5 @@
 {
-  "$comment": "A股两条主线信源：1) 全市场政策与产业催化（免费 JSON 接口）；2) 自选股巨潮公告（external，由 modules/watchlist 的定时任务每五分钟写入）。",
+  "$comment": "A股两条主线信源：1) 全市场政策与产业催化（免费 JSON 接口）；2) 自选股巨潮公告和 DeepSeek 搜索补充的网页（external，由 modules/watchlist 的定时任务写入）。",
   "sources": [
     {
       "id": "json-gov-policy",
@@ -328,6 +328,18 @@
       "participation_mode": "editorial",
       "interval_minutes": 120,
       "tags": ["自选股", "公告"],
+      "site_fulltext": false,
+      "syndicate_fulltext": false
+    },
+    {
+      "id": "ext-deepseek-search",
+      "name": "DeepSeek 搜索",
+      "kind": "external",
+      "config": {},
+      "tier": "T2",
+      "participation_mode": "editorial",
+      "interval_minutes": 360,
+      "tags": ["搜索"],
       "site_fulltext": false,
       "syndicate_fulltext": false
     }

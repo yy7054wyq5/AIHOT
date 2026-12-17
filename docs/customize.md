@@ -112,6 +112,7 @@
 | 交易时段（周一到周五 9:15–11:35、12:55–15:05）每五分钟抓一次东方财富的公开行情 | `server.ts` 的 `watchlist.quotes`，时段判断在 `lib/quotes.ts` |
 | 看板 `/watchlist`、自选股主题页上的行情块与 K 线 | `modules/watchlist/web/` |
 | 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
+| DeepSeek 搜索补信源：每天 8:15、12:15、16:15、20:15 按 6 只自选股和 6 个主题词搜最近 48 小时的网页，推进 `ext-deepseek-search` 信源（T2），走预筛和精选 | `lib/search.ts`、`server.ts` 的 `watchlist.search` |
 
 **事件后表现（只给自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考；还会按时间 70/30 切一遍做样本外检验——样本内看着有效、样本外消失的，就是噪声。第一次用要先补数据：
 
@@ -121,6 +122,8 @@ node --env-file=.env modules/watchlist/scripts/signals.ts --refresh             
 ```
 
 这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。看板 `/watchlist` 底部也用了同一套统计：每条最近公告后面标一句“同类公告 n 次，5 天后平均 ±x%，胜率 y%”，样本不够就写“样本不足”。
+
+搜索用 `.env` 里的 `DEEPSEEK_API_KEY`（和 DeepSeek 模型共用），按请求计费，和模型共用 `deepseek` 的预算上限；没配 key 时这一步跳过。换自选股时查询词跟着 `lib/watchlist.ts` 的清单走。
 
 换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用，只是看板上没有“主题页”链接）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
 
