@@ -77,6 +77,8 @@ export interface ChartMarker {
   type: "announcement" | "news";
   /** 事件有发布时刻时，它对应交易日的收盘涨跌（小数：0.012 是 +1.2%）；没有时刻或还没有日线时是 null。 */
   change: number | null;
+  /** 事件后 5 天该股自己的涨跌和相对沪深300 的超额（小数）；日线还没到 5 天后时是 null。 */
+  fiveDay: { ret: number; excess: number } | null;
 }
 
 /** 主题页上这只股票的行情与 K 线。 */

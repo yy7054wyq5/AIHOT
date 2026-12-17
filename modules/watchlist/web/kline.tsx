@@ -39,6 +39,8 @@ function dayChange(bars: readonly KLineBar[], index: number): number {
   return base ? bar.close / base - 1 : 0;
 }
 
+const valueTone = (value: number): string => (value > 0 ? "text-hot" : value < 0 ? "text-ok" : "text-ink-4");
+
 /** 新闻点：事件让票涨了标红、跌了标绿，没有时刻或还没有日线时保持灰色。 */
 function newsFill(marker: ChartMarker): string {
   if (marker.change === null || marker.change === 0) return "fill-ink-3";
@@ -106,8 +108,16 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <span className={`num ${change > 0 ? "text-hot" : change < 0 ? "text-ok" : "text-ink-4"}`}>{percent(change)}</span>
         <span className="num text-ink-4">成交 {money(activeBar.volumeLots ?? 0)}</span>
         {activeMarkers.slice(0, 2).map((marker) => (
-          <span key={`${marker.type}-${marker.title}`} className="max-w-full truncate text-ink-3">
-            <span className={marker.kind === "风险" ? "text-hot" : "text-accent"}>{marker.kind}</span> {marker.title}
+          <span key={`${marker.type}-${marker.title}`} className="flex max-w-full items-baseline gap-1 text-ink-3">
+            <span className="truncate">
+              <span className={marker.kind === "风险" ? "text-hot" : "text-accent"}>{marker.kind}</span> {marker.title}
+            </span>
+            {marker.fiveDay ? (
+              <span className="num whitespace-nowrap text-ink-4">
+                5 天后 <span className={valueTone(marker.fiveDay.ret)}>{percent(marker.fiveDay.ret)}</span>
+                （超额 <span className={valueTone(marker.fiveDay.excess)}>{percent(marker.fiveDay.excess)}</span>）
+              </span>
+            ) : null}
           </span>
         ))}
         <span className="ml-auto flex items-center gap-3 text-ui-micro-8 text-ink-4">
@@ -199,7 +209,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );

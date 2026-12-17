@@ -10,7 +10,7 @@ import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } fr
 import type { ChartMarker, KLineBar } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { collectSearch } from "./lib/search.ts";
-import { classifyAnnouncement, eventMove } from "./lib/stats.ts";
+import { classifyAnnouncement, eventMove, eventOutcomes } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
@@ -191,6 +191,7 @@ export default defineServerModule({
       index: async () => {
         const { quotes } = await watchlistQuotes();
         const bars = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code)] as const));
+        const benchmark = await readRecentDaily(BENCHMARK.code);
         // 公告贴在 K 线上：近 200 天的公告，按股票分组。
         const events = await readEvents(200);
         const announcements: Record<string, ChartMarker[]> = {};
@@ -202,26 +203,37 @@ export default defineServerModule({
             kind: classifyAnnouncement(event.title),
             type: "announcement",
             change: null,
+            fiveDay: null,
           });
         }
-        return { quotes, bars: Object.fromEntries(bars), announcements };
+        return { quotes, bars: Object.fromEntries(bars), benchmark, announcements };
       },
       read: ({ topic, index, members }) => {
         const stock = stockByTopicSlug(topic.slug);
         if (!stock) return null;
-        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; announcements?: Record<string, ChartMarker[]> };
+        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]> };
         const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
         const bars = data.bars?.[stock.code] ?? [];
         if (!quote && !bars.length) return null;
+        const benchmark = data.benchmark ?? [];
+        // 事件后 5 天相对沪深300 的表现，和看板底部的同类统计同一个口径；日线不够 5 天时没有。
+        const withFiveDay = (marker: ChartMarker): ChartMarker => {
+          const outcome = eventOutcomes(bars, benchmark, marker.date);
+          const ret = outcome?.ret[5] ?? null;
+          const excess = outcome?.excess[5] ?? null;
+          return { ...marker, fiveDay: ret !== null && excess !== null ? { ret, excess } : null };
+        };
         // 主题下已精选的新闻也贴上去：政策和产业催化大多不挂在某只股票名下，只能从主题成员里取。
-        const news: ChartMarker[] = members.slice(0, 60).map((member) => ({
+        const news: ChartMarker[] = members.slice(0, 60).map((member) => withFiveDay({
           date: beijingDate(member.publishedAt ?? member.at),
           title: member.title,
           kind: "新闻",
           type: "news" as const,
           change: eventMove(bars, member.publishedAt),
+          fiveDay: null,
         }));
-        const markers = [...(data.announcements?.[stock.code] ?? []), ...news];
+        const announcements = (data.announcements?.[stock.code] ?? []).map(withFiveDay);
+        const markers = [...announcements, ...news];
         return { recheck: [], part: () => ({ quote, bars, markers }) };
       },
     },
