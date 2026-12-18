@@ -1,7 +1,7 @@
 // 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量，并把这个主题下的新闻和公告按日期贴上去。
 // 鼠标（或手指）划过看某一天：十字线 + 上方的当日数据与当天的事件标题。
 // 自己画 SVG，不引图表库：一份静态图，跟着深浅色主题走，也不增加前端依赖。
-import { useState, type PointerEvent } from "react";
+import { useState, type MouseEvent, type PointerEvent } from "react";
 import type { ChartMarker, KLineBar } from "./api-types.ts";
 
 const WIDTH = 720;
@@ -48,8 +48,9 @@ function newsFill(marker: ChartMarker): string {
 }
 
 export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; markers: readonly ChartMarker[]; label: string }) {
-  // 悬浮的那一天；没划过时看最后一根。
+  // 悬浮的那一天；点一下某天就固定看它的事件，再点一下取消；都没有时看最后一根。
   const [hovered, setHovered] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
   if (bars.length < 2) return null;
 
   const highs = bars.map((bar) => bar.high ?? bar.close);
@@ -83,18 +84,24 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
   }
   const indexOfDate = new Map(bars.map((bar, index) => [bar.date, index]));
 
-  const active = hovered !== null && hovered >= 0 && hovered < bars.length ? hovered : bars.length - 1;
+  const active = hovered ?? (pinned !== null && pinned < bars.length ? pinned : bars.length - 1);
   const activeBar = bars[active]!;
   const activeMarkers = byDate.get(activeBar.date) ?? [];
   const change = dayChange(bars, active);
   const ticks = [top, (top + bottom) / 2, bottom];
 
-  const onPointer = (event: PointerEvent<SVGSVGElement>) => {
+  const indexAt = (event: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>): number | null => {
     const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width) return;
+    if (!rect.width) return null;
     const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
     const index = Math.floor((x - LEFT) / slot);
-    setHovered(index >= 0 && index < bars.length ? index : null);
+    return index >= 0 && index < bars.length ? index : null;
+  };
+  const onPointer = (event: PointerEvent<SVGSVGElement>) => setHovered(indexAt(event));
+  const onClick = (event: MouseEvent<SVGSVGElement>) => {
+    const index = indexAt(event);
+    if (index === null) return;
+    setPinned((current) => (current === index ? null : index));
   };
 
   return (
@@ -154,6 +161,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         aria-label={`${label} 近 ${bars.length} 个交易日 K 线，最新收盘 ${last}`}
         onPointerMove={onPointer}
         onPointerLeave={() => setHovered(null)}
+        onClick={onClick}
       >
         {ticks.map((value) => (
           <g key={`tick-${value}`}>
@@ -214,7 +222,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
           );
         })}
 
-        {hovered !== null ? (
+        {hovered !== null || pinned !== null ? (
           <line
             x1={center(active)} x2={center(active)} y1={PRICE_TOP} y2={VOLUME_BOTTOM}
             className="stroke-line-strong" strokeWidth="1"
@@ -226,7 +234,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住，再点一下取消。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
