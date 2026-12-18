@@ -7,6 +7,7 @@
 | `lib/watchlist.ts` | 自选股清单：代码、行情 secid、巨潮参数、公告信源、主题页 slug。换股票改这里，同时改 `industry/sources.json` 的信源和 `industry/topics.json` 的主题 |
 | `lib/announcements.ts` | 巨潮公告的抓取与解析，程序性附件挡掉；PDF 用 `python3` + `pypdf` 读正文，没装就只发标题 |
 | `lib/quotes.ts` | 东方财富公开行情接口，即时段判断（`inTradingHours`） |
+| `lib/relevance.ts` | 影子模式的向量相关度：给近 14 天公开文章算与 6 只自选股画像（名称/行业/概念词）的余弦，写 `watchlist_relevance`，主题页「相关动态」展示；不改归属 |
 | `lib/search.ts` | DeepSeek 搜索接口补信源：按自选股和主题词搜近 48 小时的网页（`ext-deepseek-search` 信源），走回执和预算，一天四次；没配 `DEEPSEEK_API_KEY` 就不跑 |
 | `lib/history.ts` | 每条公告的“同类公告之后 5 天平均涨跌”，样本不足就明说；看板底部用它，算一次缓存五分钟 |
 | `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
