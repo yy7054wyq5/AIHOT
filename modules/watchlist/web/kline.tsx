@@ -84,7 +84,8 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
   }
   const indexOfDate = new Map(bars.map((bar, index) => [bar.date, index]));
 
-  const active = hovered ?? (pinned !== null && pinned < bars.length ? pinned : bars.length - 1);
+  // 固定了就一直看固定的那一天，划过别的日期也不变；取消固定后才回到跟着鼠标走。
+  const active = pinned !== null && pinned < bars.length ? pinned : hovered ?? bars.length - 1;
   const activeBar = bars[active]!;
   const activeMarkers = byDate.get(activeBar.date) ?? [];
   const change = dayChange(bars, active);
@@ -114,6 +115,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         </span>
         <span className={`num ${change > 0 ? "text-hot" : change < 0 ? "text-ok" : "text-ink-4"}`}>{percent(change)}</span>
         <span className="num text-ink-4">成交 {money(activeBar.volumeLots ?? 0)}</span>
+        {pinned !== null && pinned < bars.length ? <span className="text-ui-micro-8 text-ink-4">已固定 · 再点一下取消</span> : null}
       </div>
       <div className="mt-1 h-11 space-y-1 text-ui-caption">
         {[0, 1].map((line) => {
@@ -234,7 +236,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住，再点一下取消。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
