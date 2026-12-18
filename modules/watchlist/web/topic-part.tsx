@@ -6,7 +6,7 @@ import { KLine } from "./kline.tsx";
 
 function dataOf(data: unknown): TopicWatchData | null {
   if (!data || typeof data !== "object") return null;
-  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown };
+  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown; industry?: unknown; concepts?: unknown };
   const quote = value.quote && typeof (value.quote as WatchlistQuoteView).code === "string"
     ? (value.quote as WatchlistQuoteView)
     : null;
@@ -14,7 +14,9 @@ function dataOf(data: unknown): TopicWatchData | null {
   const markers = Array.isArray(value.markers)
     ? (value.markers as ChartMarker[]).filter((marker) => typeof marker?.date === "string" && typeof marker?.title === "string")
     : [];
-  return quote || bars.length ? { quote, bars, markers } : null;
+  const industry = typeof value.industry === "string" ? value.industry : "";
+  const concepts = Array.isArray(value.concepts) ? value.concepts.filter((item): item is string => typeof item === "string") : [];
+  return quote || bars.length ? { quote, bars, markers, industry, concepts } : null;
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -61,6 +63,22 @@ export default {
     return (
       <div>
         {value.quote ? <Quote quote={value.quote} /> : null}
+        {value.industry || value.concepts.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-ui-caption text-ink-4">
+            {value.industry ? (
+              <span className="flex items-center gap-1.5">
+                <span>行业</span>
+                <span className="chip">{value.industry}</span>
+              </span>
+            ) : null}
+            {value.concepts.length ? (
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span>概念</span>
+                {value.concepts.map((concept) => <span key={concept} className="chip">{concept}</span>)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <KLine bars={value.bars} markers={value.markers} label={topic.name} />
       </div>
     );

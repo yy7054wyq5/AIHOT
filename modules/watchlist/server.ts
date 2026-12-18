@@ -236,7 +236,7 @@ export default defineServerModule({
         }));
         const announcements = (data.announcements?.[stock.code] ?? []).map(withFiveDay);
         const markers = [...announcements, ...news];
-        return { recheck: [], part: () => ({ quote, bars, markers }) };
+        return { recheck: [], part: () => ({ quote, bars, markers, industry: stock.industry, concepts: stock.concepts }) };
       },
     },
   },

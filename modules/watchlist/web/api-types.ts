@@ -88,4 +88,7 @@ export interface TopicWatchData {
   quote: WatchlistQuoteView | null;
   bars: KLineBar[];
   markers: ChartMarker[];
+  /** 这只股票的行业和概念词（topic-part 显示）。 */
+  industry: string;
+  concepts: string[];
 }
