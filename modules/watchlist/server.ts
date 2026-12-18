@@ -7,9 +7,10 @@ import { ingestItems } from "@aihot/backend/ingest/items";
 import { beijingDate, beijingStamp } from "@aihot/contracts/time";
 import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
-import type { ChartMarker, KLineBar } from "./web/api-types.ts";
+import type { ChartMarker, KLineBar, RelatedArticle } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { collectSearch } from "./lib/search.ts";
+import { relatedArticles, scoreRelevance } from "./lib/relevance.ts";
 import { classifyAnnouncement, eventMove, eventOutcomes } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
@@ -137,6 +138,8 @@ export default defineServerModule({
     { name: "watchlist.quotes", cron: QUOTES_CRON, run: () => collectQuotes() },
     { name: "watchlist.daily", cron: DAILY_CRON, run: () => collectDaily() },
     { name: "watchlist.search", cron: SEARCH_CRON, run: () => collectSearch() },
+    // 影子模式：给近期文章算和 6 只自选股的向量相关度，只存分、只展示。
+    { name: "watchlist.relevance", cron: "*/10 * * * *", run: () => scoreRelevance() },
   ],
   // 搜索结果的回执留着诊断和重试，30 天后压成标记；每条搜索的窗口键不会再用到它。
   retention: async (now) => {
@@ -192,6 +195,7 @@ export default defineServerModule({
         const { quotes } = await watchlistQuotes();
         const bars = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code)] as const));
         const benchmark = await readRecentDaily(BENCHMARK.code);
+        const related = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await relatedArticles(stock.code).catch(() => [])] as const));
         // 公告贴在 K 线上：近 200 天的公告，按股票分组。
         const events = await readEvents(200);
         const announcements: Record<string, ChartMarker[]> = {};
@@ -207,12 +211,12 @@ export default defineServerModule({
             fiveDay: null,
           });
         }
-        return { quotes, bars: Object.fromEntries(bars), benchmark, announcements };
+        return { quotes, bars: Object.fromEntries(bars), benchmark, announcements, related: Object.fromEntries(related) };
       },
       read: ({ topic, index, members }) => {
         const stock = stockByTopicSlug(topic.slug);
         if (!stock) return null;
-        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]> };
+        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]>; related?: Record<string, RelatedArticle[]> };
         const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
         const bars = data.bars?.[stock.code] ?? [];
         if (!quote && !bars.length) return null;
@@ -236,7 +240,10 @@ export default defineServerModule({
         }));
         const announcements = (data.announcements?.[stock.code] ?? []).map(withFiveDay);
         const markers = [...announcements, ...news];
-        return { recheck: [], part: () => ({ quote, bars, markers, industry: stock.industry, concepts: stock.concepts }) };
+        // 相关动态是影子模式：分数过线但还没归入主题的稿子；已在主题里的不重复列。
+        const memberIds = new Set(members.slice(0, 60).map((member) => member.id));
+        const related = (data.related?.[stock.code] ?? []).filter((item) => !memberIds.has(item.id));
+        return { recheck: [], part: () => ({ quote, bars, markers, industry: stock.industry, concepts: stock.concepts, related }) };
       },
     },
   },

@@ -1,12 +1,12 @@
 // 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大，附一张近 120 日的 K 线。
 // 既没有行情也没有日线时不占位置（shows 返回 false），页面和以前一样。
 import type { TopicPagePart } from "@aihot/web/modules";
-import type { ChartMarker, KLineBar, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
+import type { ChartMarker, KLineBar, RelatedArticle, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
 import { KLine } from "./kline.tsx";
 
 function dataOf(data: unknown): TopicWatchData | null {
   if (!data || typeof data !== "object") return null;
-  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown; industry?: unknown; concepts?: unknown };
+  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown; industry?: unknown; concepts?: unknown; related?: unknown };
   const quote = value.quote && typeof (value.quote as WatchlistQuoteView).code === "string"
     ? (value.quote as WatchlistQuoteView)
     : null;
@@ -16,7 +16,10 @@ function dataOf(data: unknown): TopicWatchData | null {
     : [];
   const industry = typeof value.industry === "string" ? value.industry : "";
   const concepts = Array.isArray(value.concepts) ? value.concepts.filter((item): item is string => typeof item === "string") : [];
-  return quote || bars.length ? { quote, bars, markers, industry, concepts } : null;
+  const related = Array.isArray(value.related)
+    ? (value.related as RelatedArticle[]).filter((item) => typeof item?.id === "string" && typeof item?.title === "string")
+    : [];
+  return quote || bars.length ? { quote, bars, markers, industry, concepts, related } : null;
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -80,6 +83,21 @@ export default {
           </div>
         ) : null}
         <KLine bars={value.bars} markers={value.markers} label={topic.name} />
+        {value.related.length ? (
+          <section className="mt-6">
+            <h2 className="text-ui-title-3 font-black text-ink">相关动态</h2>
+            <p className="mt-1 text-ui-caption text-ink-4">按向量相关度筛出来的近期新闻和公告，还没归入这个主题，先放在这里观察。</p>
+            <ul className="mt-3 space-y-2">
+              {value.related.map((item) => (
+                <li key={item.id} className="flex items-baseline gap-2 text-ui-body-sm">
+                  <span className="num shrink-0 text-ui-caption text-ink-4">{item.date.slice(0, 10)}</span>
+                  <a href={`/items/${item.id}`} className="min-w-0 truncate text-ink hover:text-accent hover:underline">{item.title}</a>
+                  <span className="num shrink-0 text-ui-caption text-ink-4">{item.score.toFixed(2)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
     );
   },

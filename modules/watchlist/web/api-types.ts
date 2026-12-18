@@ -84,6 +84,14 @@ export interface ChartMarker {
 }
 
 /** 主题页上这只股票的行情与 K 线。 */
+/** 主题页“相关动态”里的一条：影子模式的向量相关度，还没归入主题。 */
+export interface RelatedArticle {
+  id: string;
+  title: string;
+  date: string;
+  score: number;
+}
+
 export interface TopicWatchData {
   quote: WatchlistQuoteView | null;
   bars: KLineBar[];
@@ -91,4 +99,5 @@ export interface TopicWatchData {
   /** 这只股票的行业和概念词（topic-part 显示）。 */
   industry: string;
   concepts: string[];
+  related: RelatedArticle[];
 }
