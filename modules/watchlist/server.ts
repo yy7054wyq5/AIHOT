@@ -202,6 +202,7 @@ export default defineServerModule({
             title: event.title,
             kind: classifyAnnouncement(event.title),
             type: "announcement",
+            url: `https://static.cninfo.com.cn/finalpage/${beijingDate(event.publishedAt)}/${event.id}.PDF`,
             change: null,
             fiveDay: null,
           });
@@ -229,6 +230,7 @@ export default defineServerModule({
           title: member.title,
           kind: "新闻",
           type: "news" as const,
+          url: `/items/${member.id}`,
           change: eventMove(bars, member.publishedAt),
           fiveDay: null,
         }));

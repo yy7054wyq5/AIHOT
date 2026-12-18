@@ -99,7 +99,7 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
 
   return (
     <figure className="mt-4">
-      {/* 悬停信息固定在图上方的同一行：换哪一天只换字，不挪动布局。 */}
+      {/* 悬停信息固定两块：当日行情一行，当天的事件固定两行；换哪一天只换字，不挪动布局。 */}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-ui-caption">
         <span className="num font-bold text-ink">{activeBar.date}</span>
         <span className="num text-ink-2">
@@ -107,27 +107,44 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         </span>
         <span className={`num ${change > 0 ? "text-hot" : change < 0 ? "text-ok" : "text-ink-4"}`}>{percent(change)}</span>
         <span className="num text-ink-4">成交 {money(activeBar.volumeLots ?? 0)}</span>
-        {activeMarkers.slice(0, 2).map((marker) => (
-          <span key={`${marker.type}-${marker.title}`} className="flex max-w-full items-baseline gap-1 text-ink-3">
-            <span className="truncate">
-              <span className={marker.kind === "风险" ? "text-hot" : "text-accent"}>{marker.kind}</span> {marker.title}
-            </span>
-            {marker.fiveDay ? (
-              <span className="num whitespace-nowrap text-ink-4">
-                5 天后 <span className={valueTone(marker.fiveDay.ret)}>{percent(marker.fiveDay.ret)}</span>
-                （超额 <span className={valueTone(marker.fiveDay.excess)}>{percent(marker.fiveDay.excess)}</span>）
-              </span>
-            ) : null}
-          </span>
-        ))}
-        <span className="ml-auto flex items-center gap-3 text-ui-micro-8 text-ink-4">
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />新闻涨</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ok" />新闻跌</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink-3" />新闻无时间</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-accent" />公告</span>
-          <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />风险</span>
-          <span className="flex items-center gap-1"><span className="h-px w-3 bg-accent" />MA20</span>
-        </span>
+      </div>
+      <div className="mt-1 h-11 space-y-1 text-ui-caption">
+        {[0, 1].map((line) => {
+          const marker = activeMarkers[line];
+          return (
+            <div key={line} className="flex h-5 min-w-0 items-baseline gap-2 whitespace-nowrap">
+              {marker ? (
+                <>
+                  <span className={`shrink-0 ${marker.kind === "风险" ? "text-hot" : "text-accent"}`}>{marker.kind}</span>
+                  {marker.url ? (
+                    <a
+                      href={marker.url} target="_blank" rel="noopener noreferrer"
+                      className="min-w-0 truncate text-ink-3 hover:text-accent hover:underline"
+                    >
+                      {marker.title}
+                    </a>
+                  ) : (
+                    <span className="min-w-0 truncate text-ink-3">{marker.title}</span>
+                  )}
+                  {marker.fiveDay ? (
+                    <span className="num shrink-0 text-ink-4">
+                      5 天后 <span className={valueTone(marker.fiveDay.ret)}>{percent(marker.fiveDay.ret)}</span>
+                      （超额 <span className={valueTone(marker.fiveDay.excess)}>{percent(marker.fiveDay.excess)}</span>）
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-micro-8 text-ink-4">
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />新闻涨</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ok" />新闻跌</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink-3" />新闻无时间</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-accent" />公告</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-hot" />风险</span>
+        <span className="flex items-center gap-1"><span className="h-px w-3 bg-accent" />MA20</span>
       </div>
 
       <svg

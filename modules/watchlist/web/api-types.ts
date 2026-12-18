@@ -75,6 +75,8 @@ export interface ChartMarker {
   /** 公告用它的类型（业绩、风险…），新闻是“新闻”。 */
   kind: string;
   type: "announcement" | "news";
+  /** 点开去哪：公告是巨潮的 PDF，新闻是站内的条目页；没有时是 null。 */
+  url: string | null;
   /** 事件有发布时刻时，它对应交易日的收盘涨跌（小数：0.012 是 +1.2%）；没有时刻或还没有日线时是 null。 */
   change: number | null;
   /** 事件后 5 天该股自己的涨跌和相对沪深300 的超额（小数）；日线还没到 5 天后时是 null。 */
