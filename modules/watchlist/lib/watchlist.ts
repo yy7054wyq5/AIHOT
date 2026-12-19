@@ -54,7 +54,7 @@ export const WATCHLIST: readonly WatchStock[] = [
     cninfo: { orgId: "gssz0000625", column: "szse", plate: "sz" },
     sourceId: "ext-cninfo-000625", sourceName: "巨潮公告 · 长安汽车 (000625)",
     topicSlug: "changan-auto",
-    industry: "汽车整车", concepts: ["新能源汽车", "整车销量", "智能驾驶", "出海"],
+    industry: "汽车整车", concepts: ["新能源汽车", "整车销量", "智能驾驶", "出海", "低空经济", "飞行汽车"],
   },
   {
     code: "600515", name: "海南机场", secid: "1.600515", symbol: "sh600515",
