@@ -61,7 +61,7 @@ async function report(events: readonly WatchEvent[], shares: Record<string, numb
       if (!event.title) continue;
       const date = event.publishedAt.toISOString().slice(0, 10);
       const kind = classifyAnnouncement(event.title);
-      let key = kind;
+      let key: string = kind;
       if (BUYBACK_KINDS.has(kind)) {
         const ratio = ratioOf(event.metrics, closeBefore(bars, date), shares[stock.code]);
         key = `${kind}·${sizeTier(ratio)}`;
@@ -105,10 +105,13 @@ async function main(): Promise<void> {
     }
   }
 
-  const events = await readEvents(days);
+  let events = await readEvents(days);
   if (!args.has("--no-fetch")) {
     const fetched = await ensureMetrics(events);
-    if (fetched) console.error(`回购/增持规模：新解析 ${fetched} 条公告`);
+    if (fetched) {
+      console.error(`回购/增持规模：新解析 ${fetched} 条公告`);
+      events = await readEvents(days);
+    }
   }
   const shares = await fetchTotalShares();
   const report_ = await report(events, shares);

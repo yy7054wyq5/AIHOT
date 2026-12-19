@@ -30,7 +30,7 @@ export function parseMetrics(text: string): AnnouncementMetrics {
     ?? /(?:回购|增持)[^。；]{0,60}?([\d,]+(?:\.\d+)?)\s*(亿|万)元/.exec(clean);
   if (amount) amountYuan = toYuan(amount[1]!, amount[2]!);
   let ratioPct: number | null = null;
-  for (const match of clean.matchAll(/占总股本(?:的)?(?:比例)?[^。；]{0,30}?([\d.]+)\s*%(?:\s*[~～—\-至]\s*([\d.]+)\s*%)?/g)) {
+  for (const match of clean.matchAll(/占(?:公司)?总股本(?:的)?(?:比例)?[^。；]{0,30}?([\d.]+)\s*%(?:\s*[~～—\-至]\s*([\d.]+)\s*%)?/g)) {
     const value = Number(match[2] ?? match[1]);
     if (Number.isFinite(value)) ratioPct = Math.max(ratioPct ?? 0, value);
   }
