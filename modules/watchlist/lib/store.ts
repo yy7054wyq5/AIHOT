@@ -89,15 +89,26 @@ export interface WatchEvent {
   /** 公告标题；老数据没有标题时是空字符串。 */
   title: string;
   publishedAt: Date;
+  /** 回购/增持公告的规模（metrics.ts 解析后存在这张表上）；还没解析或不是这一类时是 null。 */
+  metrics: { amountYuan: number | null; ratioPct: number | null } | null;
 }
 
 /** 一段时间里的公告事件，新的在前。事件研究用它当“事件日”。 */
 export async function readEvents(days = 800): Promise<WatchEvent[]> {
-  const rows = await sql<{ announcement_id: string; code: string; title: string | null; published_at: Date }[]>`
-    SELECT announcement_id, code, title, published_at FROM watchlist_announcements
+  const rows = await sql<{ announcement_id: string; code: string; title: string | null; published_at: Date; metrics: { amountYuan?: unknown; ratioPct?: unknown } | null }[]>`
+    SELECT announcement_id, code, title, published_at, metrics FROM watchlist_announcements
     WHERE published_at >= now() - (${days}::int * INTERVAL '1 day')
     ORDER BY published_at DESC`;
-  return rows.map((row) => ({ id: row.announcement_id, code: row.code, title: row.title ?? "", publishedAt: row.published_at }));
+  return rows.map((row) => ({
+    id: row.announcement_id,
+    code: row.code,
+    title: row.title ?? "",
+    publishedAt: row.published_at,
+    metrics: row.metrics ? {
+      amountYuan: typeof row.metrics.amountYuan === "number" ? row.metrics.amountYuan : null,
+      ratioPct: typeof row.metrics.ratioPct === "number" ? row.metrics.ratioPct : null,
+    } : null,
+  }));
 }
 
 /** 一个月前的公告编号不必再留着判重。 */

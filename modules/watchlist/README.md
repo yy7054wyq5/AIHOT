@@ -10,6 +10,7 @@
 | `lib/relevance.ts` | 影子模式的向量相关度：给近 14 天公开文章算与 6 只自选股画像（名称/行业/概念词）的余弦，写 `watchlist_relevance`，主题页「相关动态」展示；不改归属 |
 | `lib/search.ts` | DeepSeek 搜索接口补信源：按自选股和主题词搜近 48 小时的网页（`ext-deepseek-search` 信源），走回执和预算，一天四次；没配 `DEEPSEEK_API_KEY` 就不跑 |
 | `lib/history.ts` | 每条公告的“同类公告之后 5 天平均涨跌”，样本不足就明说；看板底部用它，算一次缓存五分钟 |
+| `lib/metrics.ts` | 回购/增持公告的规模：从正文解析金额和占总股本比例，按档（大/中/小）分组统计；结果缓存到 `watchlist_announcements.metrics` |
 | `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
 | `server.ts` | 定时任务（`watchlist.announcements`、`watchlist.quotes`、`watchlist.daily`、`watchlist.search`）、`/api/site/watchlist/quotes`、Agent 能力 `/api/v1/agent/watchlist` 与 MCP 工具 `get_watchlist_quotes`、自选股主题页上的行情部件的数据 |
 | `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 + K 线（`kline.tsx`：自己画的 SVG，近 120 个交易日的蜡烛 + MA20 + 成交量，按日期标出这个主题的精选新闻与自选股公告；有发布时刻的新闻按对应交易日的收盘涨跌标红或标绿，只有日期的保持灰色；划过看当日数据、事件标题和事件后 5 天相对沪深300 的涨跌与超额） |

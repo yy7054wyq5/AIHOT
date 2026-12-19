@@ -5,8 +5,9 @@
 //   --json     输出 JSON，便于再加工
 import { closeDb } from "@aihot/backend/db";
 import { BENCHMARK, fetchDaily, readDaily, saveDaily } from "../lib/daily.ts";
-import { eventDays, eventOutcomes, HORIZONS, splitByTime, summarize, type EventKind, type Horizon, type Summary } from "../lib/stats.ts";
-import { readEvents } from "../lib/store.ts";
+import { classifyAnnouncement, eventOutcomes, HORIZONS, splitByTime, summarize, type Horizon, type Summary } from "../lib/stats.ts";
+import { BUYBACK_KINDS, ensureMetrics, fetchTotalShares, sizeTier, type AnnouncementMetrics } from "../lib/metrics.ts";
+import { readEvents, type WatchEvent } from "../lib/store.ts";
 import { WATCHLIST } from "../lib/watchlist.ts";
 
 const args = new Set(process.argv.slice(2));
@@ -17,7 +18,7 @@ const json = args.has("--json");
 const pct = (value: number) => `${value >= 0 ? "+" : ""}${(value * 100).toFixed(2)}%`;
 
 interface Row {
-  kind: EventKind;
+  kind: string;
   horizons: Record<Horizon, Summary | null>;
   /** 每条事件的日期与 D+5 超额，样本外检验用。 */
   sample: Array<{ date: string; value: number | null }>;
@@ -33,23 +34,45 @@ interface StockReport {
   rows: Row[];
 }
 
-/** 窗口里的事件按类型汇总成 D+1/D+3/D+5 的超额收益。 */
-async function report(): Promise<StockReport[]> {
+/** 回购/增持公告的规模比例：公告写了占总股本就用它，只写金额的用“金额 ÷（事件前收盘 × 总股本）”折算。 */
+function ratioOf(metrics: AnnouncementMetrics | null, close: number | null, shares: number | undefined): number | null {
+  if (metrics?.ratioPct != null) return metrics.ratioPct;
+  if (metrics?.amountYuan != null && shares && shares > 0 && close && close > 0) return (metrics.amountYuan / (close * shares)) * 100;
+  return null;
+}
+
+function closeBefore(bars: readonly { date: string; close: number }[], date: string): number | null {
+  let close: number | null = null;
+  for (const bar of bars) { if (bar.date < date) close = bar.close; else break; }
+  return close;
+}
+
+/** 窗口里的事件按类型（回购类再按规模档）汇总成 D+1/D+3/D+5 的超额收益。 */
+async function report(events: readonly WatchEvent[], shares: Record<string, number>): Promise<StockReport[]> {
   const benchmark = await readDaily(BENCHMARK.code);
-  const events = await readEvents(days);
   const out: StockReport[] = [];
   for (const stock of WATCHLIST) {
     const bars = await readDaily(stock.code);
     const mine = events.filter((event) => event.code === stock.code);
-    // 同一天同一类只算一次；同一天不同类的公告各算各的（价格相同，但对照的是各自那类历史）。
-    const byKind = new Map<EventKind, Array<{ date: string; excess: Record<Horizon, number | null> }>>();
-    const dated = mine.filter((event) => event.title).map((event) => ({ title: event.title, date: event.publishedAt.toISOString().slice(0, 10) }));
-    for (const event of eventDays(dated)) {
-      const outcome = eventOutcomes(bars, benchmark, event.date);
+    // 同一天同一类（回购类同一规模档）只算一次；同一天不同类的公告各算各的（价格相同，但对照的是各自那类历史）。
+    const byKind = new Map<string, Array<{ date: string; excess: Record<Horizon, number | null> }>>();
+    const seen = new Set<string>();
+    for (const event of mine) {
+      if (!event.title) continue;
+      const date = event.publishedAt.toISOString().slice(0, 10);
+      const kind = classifyAnnouncement(event.title);
+      let key = kind;
+      if (BUYBACK_KINDS.has(kind)) {
+        const ratio = ratioOf(event.metrics, closeBefore(bars, date), shares[stock.code]);
+        key = `${kind}·${sizeTier(ratio)}`;
+      }
+      if (seen.has(`${date}|${key}`)) continue;
+      seen.add(`${date}|${key}`);
+      const outcome = eventOutcomes(bars, benchmark, date);
       if (!outcome) continue;
-      const list = byKind.get(event.kind) ?? [];
-      list.push({ date: event.date, excess: outcome.excess });
-      byKind.set(event.kind, list);
+      const list = byKind.get(key) ?? [];
+      list.push({ date, excess: outcome.excess });
+      byKind.set(key, list);
     }
     const rows: Row[] = [...byKind].map(([kind, list]) => ({
       kind,
@@ -58,7 +81,7 @@ async function report(): Promise<StockReport[]> {
         return [horizon, summarize(values)];
       })) as Record<Horizon, Summary | null>,
       sample: list.map((item) => ({ date: item.date, value: item.excess[5] })),
-    })).sort((a, b) => a.kind.localeCompare(b.kind));
+    })).sort((a, b) => a.kind.localeCompare(b.kind, "zh"));
 
     out.push({
       code: stock.code,
@@ -82,7 +105,13 @@ async function main(): Promise<void> {
     }
   }
 
-  const report_ = await report();
+  const events = await readEvents(days);
+  if (!args.has("--no-fetch")) {
+    const fetched = await ensureMetrics(events);
+    if (fetched) console.error(`回购/增持规模：新解析 ${fetched} 条公告`);
+  }
+  const shares = await fetchTotalShares();
+  const report_ = await report(events, shares);
   if (json) {
     console.log(JSON.stringify({ benchmark: BENCHMARK.name, days, stocks: report_ }, null, 2));
     return;

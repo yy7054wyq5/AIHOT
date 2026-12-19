@@ -29,7 +29,7 @@ export interface WatchlistQuotesResponse {
 }
 
 /** 公告的粗分类，和 lib/stats.ts 的 EventKind 一致。 */
-export type AnnouncementKind = "业绩" | "订单中标" | "回购增持" | "风险" | "停复牌" | "其他";
+export type AnnouncementKind = "业绩" | "订单中标" | "股权激励" | "回购注销" | "回购增持" | "风险" | "停复牌" | "其他";
 
 export interface HistorySummary {
   n: number;

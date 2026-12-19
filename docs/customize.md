@@ -114,7 +114,7 @@
 | 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
 | DeepSeek 搜索补信源：每天 8:15、12:15、16:15、20:15 按 6 只自选股和 6 个主题词搜最近 48 小时的网页，推进 `ext-deepseek-search` 信源（T2），走预筛和精选 | `lib/search.ts`、`server.ts` 的 `watchlist.search` |
 
-**事件后表现（只给自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、回购增持、风险、停复牌、其他）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考；还会按时间 70/30 切一遍做样本外检验——样本内看着有效、样本外消失的，就是噪声。第一次用要先补数据：
+**事件后表现（只给自己看）**：`node --env-file=.env modules/watchlist/scripts/signals.ts` 统计自选股公告发布后 D+1/D+3/D+5 相对沪深300 的超额收益，按公告类型（业绩、订单中标、股权激励、回购注销、回购增持、风险、停复牌、其他）分组；回购类再按规模档（回购金额占总股本 ≥2% 大、≥0.5% 中、其余 小，缺数据为未知）分组，给出样本数、胜率、最差。口径写在输出里：同一天的多条公告算一个事件日，基准价是公告前最后一个交易日收盘，`n < 5` 只作参考；还会按时间 70/30 切一遍做样本外检验——样本内看着有效、样本外消失的，就是噪声。第一次用要先补数据：
 
 ```bash
 node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 1100   # 回填历史公告（只写库，不进精选、不调模型）

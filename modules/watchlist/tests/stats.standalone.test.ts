@@ -75,6 +75,10 @@ test("announcement titles fall into a few kinds by what they say", () => {
   assert.equal(classifyAnnouncement("龙源电力2026年11月发电量完成情况公告"), "业绩");
   assert.equal(classifyAnnouncement("龙源电力关于收到立案告知书的公告"), "风险");
   assert.equal(classifyAnnouncement("徐工机械关于回购股份的公告"), "回购增持");
+  assert.equal(classifyAnnouncement("关于回购公司股份并用于注销的进展公告"), "回购注销");
+  assert.equal(classifyAnnouncement("关于回购股份注销完成暨股份变动公告"), "回购注销");
+  assert.equal(classifyAnnouncement("关于回购注销部分限制性股票通知债权人的公告"), "股权激励");
+  assert.equal(classifyAnnouncement("关于控股股东增持公司股份计划的进展公告"), "回购增持");
   assert.equal(classifyAnnouncement("关于召开2026年第3次临时股东会的通知"), "其他");
 });
 
