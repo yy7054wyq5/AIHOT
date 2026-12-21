@@ -13,10 +13,10 @@ import { collectSearch } from "./lib/search.ts";
 import { relatedArticles, scoreRelevance } from "./lib/relevance.ts";
 import { classifyAnnouncement, eventMove, eventOutcomes } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
-import { BENCHMARK, fetchDaily, fetchTurnoverRates, mergeTurnover, readRecentDaily, saveDaily } from "./lib/daily.ts";
+import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { CHIP_LOOKBACK, chipDistribution } from "./lib/chips.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
-import { stockByCode, stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
+import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
 /** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
 const ANNOUNCEMENTS_CRON = "*/5 7-23 * * *";
@@ -86,17 +86,8 @@ export async function collectDaily(limit = 750): Promise<CollectResult & { faile
   for (const target of [...WATCHLIST, BENCHMARK]) {
     try {
       const bars = await fetchDaily(target.symbol, limit);
-      const stock = stockByCode(target.code);
-      let withTurnover = bars;
-      if (stock) {
-        try {
-          withTurnover = mergeTurnover(bars, await fetchTurnoverRates(stock.secid, limit));
-        } catch (error) {
-          failed.push(`${target.code} 换手率: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-      await saveDaily(target.code, withTurnover);
-      saved += withTurnover.length;
+      await saveDaily(target.code, bars);
+      saved += bars.length;
     } catch (error) {
       failed.push(`${target.code}: ${error instanceof Error ? error.message : String(error)}`);
     }

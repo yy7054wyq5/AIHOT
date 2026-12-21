@@ -1,12 +1,11 @@
 // 日线：腾讯的公开 K 线接口（个股取前复权，指数取不复权），自选股和沪深300 各存一份，
-// 用来算公告事件后的表现和主题页的筹码分布。只做统计，不给买卖结论。
+// 带每日换手率，用来算公告事件后的表现和主题页的筹码分布。只做统计，不给买卖结论。
 import { sql } from "@aihot/backend/db";
 
 /** 基准：沪深300。个股跑赢它才算“超额”。 */
 export const BENCHMARK = { code: "000300", symbol: "sh000300", name: "沪深300" } as const;
 
-const ENDPOINT = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get";
-const TURNOVER_ENDPOINT = "https://push2his.eastmoney.com/api/qt/stock/kline/get";
+const ENDPOINT = "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get";
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
   Referer: "https://gu.qq.com/",
@@ -39,17 +38,19 @@ function num(value: unknown): number | null {
   return null;
 }
 
-/** 每一行：日期,开,收,高,低,量(手)。个股在 qfqday 里，指数在 day 里。 */
+/** 每一行：日期,开,收,高,低,量(手),占位,换手率(%),成交额,占位。个股在 qfqday 里，指数在 day 里。 */
 export function parseDaily(payload: unknown, symbol: string): DailyBar[] {
   const node = (payload as { data?: Record<string, { qfqday?: unknown; day?: unknown }> } | null | undefined)?.data?.[symbol];
   const rows = Array.isArray(node?.qfqday) ? node!.qfqday : Array.isArray(node?.day) ? node!.day : [];
   const bars: DailyBar[] = [];
   for (const row of rows as unknown[]) {
     if (!Array.isArray(row)) continue;
-    const [date, open, close, high, low, volume] = row as unknown[];
+    const [date, open, close, high, low, volume, , turnover] = row as unknown[];
     const value = num(close);
     if (typeof date !== "string" || value === null) continue;
-    bars.push({ date, open: num(open), high: num(high), low: num(low), close: value, volumeLots: num(volume), turnoverRate: null });
+    bars.push({
+      date, open: num(open), high: num(high), low: num(low), close: value, volumeLots: num(volume), turnoverRate: num(turnover),
+    });
   }
   return bars;
 }
@@ -60,41 +61,6 @@ export async function fetchDaily(symbol: string, limit = 250): Promise<DailyBar[
   const bars = parseDaily(await res.json(), symbol);
   if (!bars.length) throw new Error(`tencent kline ${symbol} returned no rows`);
   return bars;
-}
-
-/** 东方财富的日线只取日期和换手率（f61）：价格仍用腾讯的前复权日线，换手率给筹码分布按日衰减。 */
-export function turnoverRequestUrl(secid: string, limit = 750): string {
-  return `${TURNOVER_ENDPOINT}?secid=${secid}&klt=101&fqt=1&beg=0&end=20500101&lmt=${limit}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f61`;
-}
-
-/** 每一行：日期,换手率（百分数）；停牌或缺数据的行跳过。 */
-export function parseTurnoverRates(payload: unknown): Map<string, number> {
-  const rows = (payload as { data?: { klines?: unknown } } | null | undefined)?.data?.klines;
-  const rates = new Map<string, number>();
-  if (!Array.isArray(rows)) return rates;
-  for (const row of rows) {
-    if (typeof row !== "string") continue;
-    const [date, rate] = row.split(",");
-    const value = num(rate);
-    if (date && value !== null) rates.set(date, value);
-  }
-  return rates;
-}
-
-export async function fetchTurnoverRates(secid: string, limit = 750): Promise<Map<string, number>> {
-  const res = await fetch(turnoverRequestUrl(secid, limit), {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; aihot-watchlist)", Accept: "*/*" },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`eastmoney turnover ${secid} HTTP ${res.status}`);
-  const rates = parseTurnoverRates(await res.json());
-  if (!rates.size) throw new Error(`eastmoney turnover ${secid} returned no rows`);
-  return rates;
-}
-
-/** 把换手率按日期贴到日线上；没匹配到的日期留空。 */
-export function mergeTurnover(bars: readonly DailyBar[], rates: ReadonlyMap<string, number>): DailyBar[] {
-  return bars.map((bar) => ({ ...bar, turnoverRate: bar.turnoverRate ?? rates.get(bar.date) ?? null }));
 }
 
 /** 只给已有日线补换手率，给历史回填用；日期不在库里的不影响。 */

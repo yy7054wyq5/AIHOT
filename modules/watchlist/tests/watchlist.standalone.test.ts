@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAnnouncements, PROGRAM_NOISE } from "../lib/announcements.ts";
 import { inTradingHours, parseQuotes, quoteRequestUrl } from "../lib/quotes.ts";
-import { mergeTurnover, parseDaily, parseTurnoverRates, turnoverRequestUrl } from "../lib/daily.ts";
+import { dailyRequestUrl, parseDaily } from "../lib/daily.ts";
 import { WATCHLIST } from "../lib/watchlist.ts";
 
 const NOW = Date.UTC(2026, 11, 10, 6, 30); // 2026-12-10 14:30 北京时间，周四
@@ -86,31 +86,24 @@ test("an announcements answer without rows parses to nothing", () => {
   assert.deepEqual(parseAnnouncements({}), []);
 });
 
-test("turnover rates parse as date and percent, skipping bad rows", () => {
-  const rates = parseTurnoverRates({
-    data: { klines: ["2026-12-18,1.23", "2026-12-17,-", "2026-12-16,0.50", "bad", null] },
-  });
-  assert.equal(rates.get("2026-12-18"), 1.23);
-  assert.equal(rates.get("2026-12-16"), 0.5);
-  assert.equal(rates.has("2026-12-17"), false);
-  assert.equal(rates.size, 2);
-  assert.deepEqual(parseTurnoverRates({ data: null }), new Map());
-});
-
-test("the turnover request asks for date and turnover rate", () => {
-  const url = new URL(turnoverRequestUrl("0.001289", 250));
-  assert.equal(url.searchParams.get("secid"), "0.001289");
-  assert.equal(url.searchParams.get("klt"), "101");
-  assert.equal(url.searchParams.get("lmt"), "250");
-  assert.match(url.searchParams.get("fields2") ?? "", /f51/);
-  assert.match(url.searchParams.get("fields2") ?? "", /f61/);
-});
-
-test("turnover merges onto daily bars by date", () => {
+test("daily bars parse the turnover rate and keep '-' empty", () => {
   const bars = parseDaily({
-    data: { sz001289: { qfqday: [["2026-12-18", 13, 14, 14.2, 12.9, 1000], ["2026-12-17", 12.5, 13, 13.1, 12.4, 900]] } },
+    data: {
+      sz001289: {
+        qfqday: [
+          ["2026-12-18", 13, 14, 14.2, 12.9, 1000, {}, "1.5", "2466.90", ""],
+          ["2026-12-17", 12.5, 13, 13.1, 12.4, 900, {}, "-", "2000.00", ""],
+        ],
+      },
+    },
   }, "sz001289");
-  const merged = mergeTurnover(bars, new Map([["2026-12-18", 1.5]]));
-  assert.equal(merged[0]?.turnoverRate, 1.5);
-  assert.equal(merged[1]?.turnoverRate, null);
+  assert.equal(bars[0]?.turnoverRate, 1.5);
+  assert.equal(bars[1]?.turnoverRate, null);
+  assert.equal(bars[0]?.close, 14);
+});
+
+test("the daily request asks Tencent for the symbol, days and forward-adjusted prices", () => {
+  const url = new URL(dailyRequestUrl("sz001289", 750));
+  assert.equal(url.host, "proxy.finance.qq.com");
+  assert.equal(url.searchParams.get("param"), "sz001289,day,,,750,qfq");
 });
