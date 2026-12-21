@@ -1,9 +1,9 @@
 // 主题页右侧的筹码分布：按换手率逐日衰减旧筹码，再把当日成交量按三角分布铺到当日价格区间，
-// 从最近 250 根日线滚动算到最新一天。只描述成本分布，不预测，也不构成投资建议。
+// 从最近 750 根日线（约三年）滚动算到最新一天。只描述成本分布，不预测，也不构成投资建议。
 import type { ChipBucket, ChipDistribution } from "../web/api-types.ts";
 import type { DailyBar } from "./daily.ts";
 
-export const CHIP_LOOKBACK = 250;
+export const CHIP_LOOKBACK = 750;
 const BUCKETS = 60;
 /** 少于这么多根带换手率的日线算不出有意义的分布，宁可不显示。 */
 const MIN_BARS = 20;
