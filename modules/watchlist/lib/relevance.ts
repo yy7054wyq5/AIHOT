@@ -98,7 +98,7 @@ interface RelatedRow {
 }
 
 /** 一只自选股的相关动态：向量分数过线，或命中该股主题配置的行业标签/关键词的近期公开文章，新的在前。 */
-export async function relatedArticles(code: string, limit = 20, minScore = RELATED_MIN_SCORE): Promise<RelatedArticle[]> {
+export async function relatedArticles(code: string, limit = 30, minScore = RELATED_MIN_SCORE): Promise<RelatedArticle[]> {
   const now = new Date();
   const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000);
   const stock = stockByCode(code);
@@ -113,7 +113,7 @@ export async function relatedArticles(code: string, limit = 20, minScore = RELAT
         JOIN articles a ON a.id = r.article_id
         WHERE r.code = ${code} AND r.model = ${SCORE_MODEL} AND r.score >= ${minScore} AND p.visibility = 'public'
         UNION ALL
-        SELECT NULL::real AS score, p.article_id, coalesce(p.published_at, p.timeline_at) AS published_at, coalesce(p.title, a.title) AS title
+        SELECT p.article_id, NULL::real AS score, coalesce(p.published_at, p.timeline_at) AS published_at, coalesce(p.title, a.title) AS title
         FROM publications p JOIN articles a ON a.id = p.article_id
         WHERE ${listedCondition(now)} AND ${sector} AND coalesce(p.published_at, p.timeline_at) > ${since}
       ), picked AS (
