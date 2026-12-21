@@ -4,6 +4,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { closeDb, sql } from "@aihot/backend/db";
 import { markAnnouncementSeen, pruneAnnouncements, readQuotes, saveQuotes } from "../lib/store.ts";
+import { readRecentDaily, saveDaily, saveTurnoverRates } from "../lib/daily.ts";
 import type { Quote } from "../lib/quotes.ts";
 
 after(closeDb);
@@ -50,4 +51,18 @@ test("announcement ids older than the window are dropped, recent ones stay", asy
 
   const rows = await sql<{ announcement_id: string }[]>`SELECT announcement_id FROM watchlist_announcements WHERE code = ${code} ORDER BY announcement_id`;
   assert.deepEqual(rows.map((row) => row.announcement_id), ["recent-one"]);
+});
+
+test("daily bars keep backfilled turnover when a later save has none", async () => {
+  const code = `D${T}`;
+  const day = "2026-12-18";
+  const bar = { date: day, open: 13, high: 14.2, low: 12.9, close: 14, volumeLots: 1000, turnoverRate: 1.5 };
+  await saveDaily(code, [bar]);
+  assert.equal((await readRecentDaily(code, 5))[0]?.turnoverRate, 1.5);
+
+  assert.equal(await saveTurnoverRates(code, new Map([[day, 2.5]])), 1);
+  assert.equal((await readRecentDaily(code, 5))[0]?.turnoverRate, 2.5);
+
+  await saveDaily(code, [{ ...bar, turnoverRate: null }]);
+  assert.equal((await readRecentDaily(code, 5))[0]?.turnoverRate, 2.5);
 });

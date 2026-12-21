@@ -12,10 +12,13 @@
 | `lib/history.ts` | 每条公告的“同类公告之后 5 天平均涨跌”，样本不足就明说；看板底部用它，算一次缓存五分钟 |
 | `lib/metrics.ts` | 回购/增持公告的规模：从正文解析金额和占总股本比例，按档（大/中/小）分组统计；结果缓存到 `watchlist_announcements.metrics` |
 | `lib/store.ts` | 两张表：`watchlist_quotes` 每只股票一份最新快照，`watchlist_announcements` 记已处理过的公告 |
+| `lib/daily.ts` | 腾讯的前复权日线（自选股 + 沪深300），以及东财日线的每日换手率（f61，给筹码分布按日衰减） |
+| `lib/chips.ts` | 用近 250 根日线和换手率算最新交易日的筹码分布：平均成本、获利盘比例、90% 成本区间 |
 | `server.ts` | 定时任务（`watchlist.announcements`、`watchlist.quotes`、`watchlist.daily`、`watchlist.search`）、`/api/site/watchlist/quotes`、Agent 能力 `/api/v1/agent/watchlist` 与 MCP 工具 `get_watchlist_quotes`、自选股主题页上的行情部件的数据 |
-| `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 + K 线（`kline.tsx`：自己画的 SVG，近 120 个交易日的蜡烛 + MA20 + 成交量，按日期标出这个主题的精选新闻与自选股公告；有发布时刻的新闻按对应交易日的收盘涨跌标红或标绿，只有日期的保持灰色；划过看当日数据、事件标题和事件后 5 天相对沪深300 的涨跌与超额） |
+| `web/` | 自选股看板（`/watchlist`）和主题页上的行情块 + K 线（`kline.tsx`：自己画的 SVG，近 120 个交易日的蜡烛 + MA20 + 成交量，右侧叠加最新交易日的筹码分布，按日期标出这个主题的精选新闻与自选股公告；有发布时刻的新闻按对应交易日的收盘涨跌标红或标绿，只有日期的保持灰色；划过看当日数据、事件标题和事件后 5 天相对沪深300 的涨跌与超额） |
 | `scripts/signals.ts` | 公告事件后的 D+1/D+3/D+5 超额收益（相对沪深300），按类型汇总样本数、胜率、最差。研究用，不是买卖信号 |
 | `scripts/announcements-history.ts` | 回填历史公告到 `watchlist_announcements`，供事件研究用；不推进精选 |
+| `scripts/backfill-turnover.ts` | 给已有日线回填每日换手率（东财 f61），筹码分布用 |
 | `migrations/` | 它的表：行情快照、公告去重、日线 |
 
 ## 为什么是模块

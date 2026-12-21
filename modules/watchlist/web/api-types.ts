@@ -68,6 +68,25 @@ export interface KLineBar {
   volumeLots: number | null;
 }
 
+/** 筹码分布里的一个价位。 */
+export interface ChipBucket {
+  price: number;
+  /** 落在这一档的筹码占比，0–1。 */
+  weight: number;
+}
+
+/** 主题页 K 线右侧叠加的筹码分布（最新交易日）。 */
+export interface ChipDistribution {
+  date: string;
+  buckets: ChipBucket[];
+  /** 平均成本。 */
+  avgCost: number;
+  /** 获利盘比例（成本低于最新收盘价的筹码占比），0–1。 */
+  profitRatio: number;
+  /** 90% 成本区间。 */
+  cost90: { low: number; high: number } | null;
+}
+
 /** K 线上的一件事：公告或这个主题下的精选新闻，按日期贴在图上。 */
 export interface ChartMarker {
   date: string;
@@ -96,6 +115,8 @@ export interface TopicWatchData {
   quote: WatchlistQuoteView | null;
   bars: KLineBar[];
   markers: ChartMarker[];
+  /** 最新交易日的筹码分布；日线还没有换手率时为 null。 */
+  chips: ChipDistribution | null;
   /** 这只股票的行业和概念词（topic-part 显示）。 */
   industry: string;
   concepts: string[];

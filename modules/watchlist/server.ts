@@ -7,15 +7,16 @@ import { ingestItems } from "@aihot/backend/ingest/items";
 import { beijingDate, beijingStamp } from "@aihot/contracts/time";
 import { announcementText, fetchAnnouncements } from "./lib/announcements.ts";
 import { toQuoteView, type WatchlistQuotesResponse, type WatchlistQuoteView } from "./lib/api.ts";
-import type { ChartMarker, KLineBar, RelatedArticle } from "./web/api-types.ts";
+import type { ChartMarker, ChipDistribution, KLineBar, RelatedArticle } from "./web/api-types.ts";
 import { fetchQuotes, inTradingHours } from "./lib/quotes.ts";
 import { collectSearch } from "./lib/search.ts";
 import { relatedArticles, scoreRelevance } from "./lib/relevance.ts";
 import { classifyAnnouncement, eventMove, eventOutcomes } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
-import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
+import { BENCHMARK, fetchDaily, fetchTurnoverRates, mergeTurnover, readRecentDaily, saveDaily } from "./lib/daily.ts";
+import { CHIP_LOOKBACK, chipDistribution } from "./lib/chips.ts";
 import { recentAnnouncementHistory } from "./lib/history.ts";
-import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
+import { stockByCode, stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
 /** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
 const ANNOUNCEMENTS_CRON = "*/5 7-23 * * *";
@@ -25,6 +26,8 @@ const QUOTES_CRON = "*/5 9-15 * * 1-5";
 const DAILY_CRON = "35 15 * * 1-5";
 /** 每次最多推进精选的公告条数，和外部推送入口的上限一致。 */
 const MAX_ITEMS = 50;
+/** 主题页 K 线画多少根日线；筹码分布另用更长的历史算。 */
+const KLINE_BARS = 120;
 /** DeepSeek 搜索补信源：一天四次，避开整点的采集和处理。 */
 const SEARCH_CRON = "15 8,12,16,20 * * *";
 
@@ -83,8 +86,17 @@ export async function collectDaily(limit = 750): Promise<CollectResult & { faile
   for (const target of [...WATCHLIST, BENCHMARK]) {
     try {
       const bars = await fetchDaily(target.symbol, limit);
-      await saveDaily(target.code, bars);
-      saved += bars.length;
+      const stock = stockByCode(target.code);
+      let withTurnover = bars;
+      if (stock) {
+        try {
+          withTurnover = mergeTurnover(bars, await fetchTurnoverRates(stock.secid, limit));
+        } catch (error) {
+          failed.push(`${target.code} 换手率: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      await saveDaily(target.code, withTurnover);
+      saved += withTurnover.length;
     } catch (error) {
       failed.push(`${target.code}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -193,7 +205,9 @@ export default defineServerModule({
     page: {
       index: async () => {
         const { quotes } = await watchlistQuotes();
-        const bars = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code)] as const));
+        const daily = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await readRecentDaily(stock.code, CHIP_LOOKBACK)] as const));
+        const bars = Object.fromEntries(daily.map(([code, list]) => [code, list.slice(-KLINE_BARS)]));
+        const chips = Object.fromEntries(daily.map(([code, list]) => [code, chipDistribution(list)]));
         const benchmark = await readRecentDaily(BENCHMARK.code);
         const related = await Promise.all(WATCHLIST.map(async (stock) => [stock.code, await relatedArticles(stock.code).catch(() => [])] as const));
         // 公告贴在 K 线上：近 200 天的公告，按股票分组。
@@ -211,15 +225,16 @@ export default defineServerModule({
             fiveDay: null,
           });
         }
-        return { quotes, bars: Object.fromEntries(bars), benchmark, announcements, related: Object.fromEntries(related) };
+        return { quotes, bars, chips, benchmark, announcements, related: Object.fromEntries(related) };
       },
       read: ({ topic, index, members }) => {
         const stock = stockByTopicSlug(topic.slug);
         if (!stock) return null;
-        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]>; related?: Record<string, RelatedArticle[]> };
+        const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; chips?: Record<string, ChipDistribution | null>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]>; related?: Record<string, RelatedArticle[]> };
         const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
         const bars = data.bars?.[stock.code] ?? [];
         if (!quote && !bars.length) return null;
+        const chips = data.chips?.[stock.code] ?? null;
         const benchmark = data.benchmark ?? [];
         // 事件后 5 天相对沪深300 的表现，和看板底部的同类统计同一个口径；日线不够 5 天时没有。
         const withFiveDay = (marker: ChartMarker): ChartMarker => {
@@ -243,7 +258,7 @@ export default defineServerModule({
         // 相关动态是影子模式：分数过线但还没归入主题的稿子；已在主题里的不重复列。
         const memberIds = new Set(members.slice(0, 60).map((member) => member.id));
         const related = (data.related?.[stock.code] ?? []).filter((item) => !memberIds.has(item.id));
-        return { recheck: [], part: () => ({ quote, bars, markers, industry: stock.industry, concepts: stock.concepts, related }) };
+        return { recheck: [], part: () => ({ quote, bars, markers, chips, industry: stock.industry, concepts: stock.concepts, related }) };
       },
     },
   },

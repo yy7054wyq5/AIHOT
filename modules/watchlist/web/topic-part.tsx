@@ -1,12 +1,27 @@
 // 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大，附一张近 120 日的 K 线。
 // 既没有行情也没有日线时不占位置（shows 返回 false），页面和以前一样。
 import type { TopicPagePart } from "@aihot/web/modules";
-import type { ChartMarker, KLineBar, RelatedArticle, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
+import type { ChartMarker, ChipBucket, ChipDistribution, KLineBar, RelatedArticle, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
 import { KLine } from "./kline.tsx";
+
+function chipsOf(value: unknown): ChipDistribution | null {
+  if (!value || typeof value !== "object") return null;
+  const chip = value as Partial<ChipDistribution>;
+  if (typeof chip.date !== "string" || typeof chip.avgCost !== "number" || typeof chip.profitRatio !== "number" || !Array.isArray(chip.buckets)) return null;
+  const buckets = (chip.buckets as unknown[]).filter((bucket): bucket is ChipBucket => {
+    const item = bucket as ChipBucket | null;
+    return !!item && typeof item.price === "number" && typeof item.weight === "number";
+  });
+  if (!buckets.length) return null;
+  const cost90 = chip.cost90 && typeof chip.cost90.low === "number" && typeof chip.cost90.high === "number"
+    ? { low: chip.cost90.low, high: chip.cost90.high }
+    : null;
+  return { date: chip.date, buckets, avgCost: chip.avgCost, profitRatio: chip.profitRatio, cost90 };
+}
 
 function dataOf(data: unknown): TopicWatchData | null {
   if (!data || typeof data !== "object") return null;
-  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown; industry?: unknown; concepts?: unknown; related?: unknown };
+  const value = data as { quote?: unknown; bars?: unknown; markers?: unknown; chips?: unknown; industry?: unknown; concepts?: unknown; related?: unknown };
   const quote = value.quote && typeof (value.quote as WatchlistQuoteView).code === "string"
     ? (value.quote as WatchlistQuoteView)
     : null;
@@ -14,12 +29,13 @@ function dataOf(data: unknown): TopicWatchData | null {
   const markers = Array.isArray(value.markers)
     ? (value.markers as ChartMarker[]).filter((marker) => typeof marker?.date === "string" && typeof marker?.title === "string")
     : [];
+  const chips = chipsOf(value.chips);
   const industry = typeof value.industry === "string" ? value.industry : "";
   const concepts = Array.isArray(value.concepts) ? value.concepts.filter((item): item is string => typeof item === "string") : [];
   const related = Array.isArray(value.related)
     ? (value.related as RelatedArticle[]).filter((item) => typeof item?.id === "string" && typeof item?.title === "string")
     : [];
-  return quote || bars.length ? { quote, bars, markers, industry, concepts, related } : null;
+  return quote || bars.length ? { quote, bars, markers, chips, industry, concepts, related } : null;
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -82,7 +98,7 @@ export default {
             ) : null}
           </div>
         ) : null}
-        <KLine bars={value.bars} markers={value.markers} label={topic.name} />
+        <KLine bars={value.bars} markers={value.markers} chips={value.chips} label={topic.name} />
         {value.related.length ? (
           <section className="mt-6">
             <h2 className="text-ui-title-3 font-black text-ink">相关动态</h2>

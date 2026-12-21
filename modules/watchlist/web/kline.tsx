@@ -1,8 +1,8 @@
 // 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量，并把这个主题下的新闻和公告按日期贴上去。
 // 鼠标（或手指）划过看某一天：十字线 + 上方的当日数据与当天的事件标题。
 // 自己画 SVG，不引图表库：一份静态图，跟着深浅色主题走，也不增加前端依赖。
-import { useState, type MouseEvent, type PointerEvent } from "react";
-import type { ChartMarker, KLineBar } from "./api-types.ts";
+import { useId, useState, type MouseEvent, type PointerEvent } from "react";
+import type { ChartMarker, ChipDistribution, KLineBar } from "./api-types.ts";
 
 const WIDTH = 720;
 const PRICE_TOP = 26;
@@ -14,6 +14,8 @@ const DATE_LINE = 258;
 const LEFT = 8;
 const RIGHT = 66;
 const PLOT_WIDTH = WIDTH - LEFT - RIGHT;
+/** 筹码条从价格区右边缘往左伸的最大宽度。 */
+const CHIP_WIDTH = 96;
 
 /** 简单移动平均；不足 20 根的头部留空。 */
 function movingAverage(bars: readonly KLineBar[], window = 20): Array<number | null> {
@@ -47,10 +49,16 @@ function newsFill(marker: ChartMarker): string {
   return marker.change > 0 ? "fill-hot" : "fill-ok";
 }
 
-export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; markers: readonly ChartMarker[]; label: string }) {
+export function KLine({ bars, markers, chips = null, label }: {
+  bars: readonly KLineBar[];
+  markers: readonly ChartMarker[];
+  chips?: ChipDistribution | null;
+  label: string;
+}) {
   // 悬浮的那一天；点一下某天就固定看它的事件，再点一下取消；都没有时看最后一根。
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
+  const clipId = `kline-price-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (bars.length < 2) return null;
 
   const highs = bars.map((bar) => bar.high ?? bar.close);
@@ -90,6 +98,14 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
   const activeMarkers = byDate.get(activeBar.date) ?? [];
   const change = dayChange(bars, active);
   const ticks = [top, (top + bottom) / 2, bottom];
+  const lastClose = bars.at(-1)!.close;
+  const chipMax = chips ? Math.max(...chips.buckets.map((bucket) => bucket.weight), 0) : 0;
+  const chipStep = chips && chips.buckets.length > 1
+    ? Math.abs(chips.buckets[1]!.price - chips.buckets[0]!.price)
+    : 0;
+  const chipHeight = chipStep > 0
+    ? Math.max(1, Math.min(4, Math.abs(priceY(chips!.buckets[0]!.price - chipStep / 2) - priceY(chips!.buckets[0]!.price + chipStep / 2))))
+    : 2;
 
   const indexAt = (event: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>): number | null => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -205,6 +221,33 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
           <path d={line(maPoints)} fill="none" className="stroke-accent" strokeWidth="1.4" strokeLinejoin="round" />
         ) : null}
 
+        {/* 筹码分布叠在价格区右侧：获利盘红、套牢盘绿，虚线是平均成本；超出当前价格区间的部分裁掉。 */}
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={LEFT} y={PRICE_TOP} width={PLOT_WIDTH} height={PRICE_BOTTOM - PRICE_TOP} />
+          </clipPath>
+        </defs>
+        {chips && chipMax > 0 ? (
+          <g clipPath={`url(#${clipId})`} aria-hidden="true">
+            {chips.buckets.map((bucket) => {
+              const width = (bucket.weight / chipMax) * CHIP_WIDTH;
+              if (width < 0.3) return null;
+              const y = priceY(bucket.price);
+              return (
+                <rect
+                  key={bucket.price}
+                  x={LEFT + PLOT_WIDTH - width} y={y - chipHeight / 2} width={width} height={chipHeight}
+                  className={bucket.price <= lastClose ? "fill-hot/30" : "fill-ok/30"}
+                />
+              );
+            })}
+            <line
+              x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={priceY(chips.avgCost)} y2={priceY(chips.avgCost)}
+              className="stroke-accent" strokeWidth="1" strokeDasharray="3 3"
+            />
+          </g>
+        ) : null}
+
         {/* 事件点：新闻在顶部一列，公告在成交量上方一列；风险类公告用红色。 */}
         {[...byDate].map(([date, list]) => {
           const index = indexOfDate.get(date);
@@ -235,8 +278,17 @@ export function KLine({ bars, markers, label }: { bars: readonly KLineBar[]; mar
         <text x={LEFT} y={DATE_LINE} className="fill-ink-4 text-ui-micro-8">{first}</text>
         <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
+      {chips ? (
+        <p className="mt-1 text-ui-caption text-ink-4">
+          筹码分布（{chips.date}）：获利盘 <span className="num text-hot">{(chips.profitRatio * 100).toFixed(1)}%</span>
+          ，平均成本 <span className="num text-ink-2">{chips.avgCost.toFixed(2)}</span>
+          {chips.cost90 ? (
+            <>，90% 成本区间 <span className="num text-ink-2">{chips.cost90.low.toFixed(2)}–{chips.cost90.high.toFixed(2)}</span></>
+          ) : null}
+        </p>
+      ) : null}
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。右侧横向条是最近一个交易日的筹码分布，红色为获利盘、绿色为套牢盘，虚线为平均成本。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
