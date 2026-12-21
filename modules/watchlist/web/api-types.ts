@@ -103,12 +103,13 @@ export interface ChartMarker {
 }
 
 /** 主题页上这只股票的行情与 K 线。 */
-/** 主题页“相关动态”里的一条：影子模式的向量相关度，还没归入主题。 */
+/** 主题页“相关动态”里的一条：还没进精选的相关内容，可能带向量相关度。 */
 export interface RelatedArticle {
   id: string;
   title: string;
   date: string;
-  score: number;
+  /** 向量相关度；只按行业标签或关键词命中的内容没有分数。 */
+  score: number | null;
 }
 
 export interface TopicWatchData {

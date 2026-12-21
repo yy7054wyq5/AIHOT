@@ -102,13 +102,13 @@ export default {
         {value.related.length ? (
           <section className="mt-6">
             <h2 className="text-ui-title-3 font-black text-ink">相关动态</h2>
-            <p className="mt-1 text-ui-caption text-ink-4">按向量相关度筛出来的近期新闻和公告，还没归入这个主题，先放在这里观察。</p>
+            <p className="mt-1 text-ui-caption text-ink-4">按行业标签与向量相关度筛出来的近期新闻和公告，还没进精选，先放在这里观察。</p>
             <ul className="mt-3 space-y-2">
               {value.related.map((item) => (
                 <li key={item.id} className="flex items-baseline gap-2 text-ui-body-sm">
                   <span className="num shrink-0 text-ui-caption text-ink-4">{item.date.slice(0, 10)}</span>
                   <a href={`/items/${item.id}`} className="min-w-0 truncate text-ink hover:text-accent hover:underline">{item.title}</a>
-                  <span className="num shrink-0 text-ui-caption text-ink-4">{item.score.toFixed(2)}</span>
+                  {item.score === null ? null : <span className="num shrink-0 text-ui-caption text-ink-4">{item.score.toFixed(2)}</span>}
                 </li>
               ))}
             </ul>

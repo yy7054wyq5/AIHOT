@@ -2,8 +2,9 @@
 // pack (industry/topics.json) and read from there when the process starts. Which reports a topic takes
 // is one SQL predicate, `membership`: a direction or a form takes its tags; a company takes the reports
 // it is a subject of, but not those that only mention it — among several subject companies, its name must
-// appear in the Chinese or the original title. Lists and counts read the selected set one report per
-// fact, as v1 and RSS do.
+// appear in the Chinese or the original title — plus policy, industry and announcement reports matching
+// its configured relatedTags or relatedKeywords (a company's home sector, e.g. low-altitude economy).
+// Lists and counts read the selected set one report per fact, as v1 and RSS do.
 import type { CategoryKey } from "@aihot/contracts/taxonomy";
 import type {
   Brand, TopicGroup, TopicGroupKey, TopicLink, TopicPage, TopicSummary, TopicsResponse,
@@ -32,12 +33,17 @@ export interface Topic {
   pattern: string | null;
   /** Companies: what a whole search query may call it. */
   aliases: string[];
+  /** Companies: sector tags whose policy, industry and announcement reports also belong to the topic. */
+  relatedTags: string[];
+  /** Companies: title keywords for sector reports the structure step did not tag. */
+  relatedKeywords: string[];
 }
 
 interface TopicFile {
   groups: TopicGroup[];
   topics: Array<{
     slug: string; name: string; group: TopicGroupKey; entityId?: string; aliases?: string[]; tags?: string[]; definition: string;
+    relatedTags?: string[]; relatedKeywords?: string[];
   }>;
 }
 
@@ -64,6 +70,8 @@ export const TOPICS: Topic[] = file.topics.map((t) => ({
   tags: t.entityId ? [`entity:${t.entityId}`] : (t.tags ?? []),
   pattern: t.entityId ? titlePattern(t.name, t.entityId) : null,
   aliases: t.entityId ? [t.slug, t.name, ...nameParts(t.name), ...(t.aliases ?? [])] : [],
+  relatedTags: t.entityId ? (t.relatedTags ?? []) : [],
+  relatedKeywords: t.entityId ? (t.relatedKeywords ?? []) : [],
 }));
 
 const BY_SLUG = new Map(TOPICS.map((t, position) => [t.slug, { topic: t, position }]));
@@ -97,10 +105,40 @@ export function topicBrowseLinks() {
   return TOPICS.map(({ slug, name, group }) => ({ slug, name, group }));
 }
 
+type SqlFragment = ReturnType<typeof sql>;
+
+/** A company's sector reports: policy, industry and announcement items matching its related tags or keywords. */
+function relatedMatch(byTag: SqlFragment, byKeyword: SqlFragment): SqlFragment {
+  return sql`p.category IS NOT NULL AND p.category <> 'market' AND (${byTag} OR ${byKeyword})`;
+}
+
+function keywordMatch(keywords: SqlFragment): SqlFragment {
+  return sql`EXISTS (
+    SELECT 1 FROM unnest((${keywords})::text[]) AS k(word)
+    WHERE p.title ILIKE '%' || k.word || '%' OR coalesce(p.original_title, '') ILIKE '%' || k.word || '%')`;
+}
+
+/** Sector reports that also belong to a company's topic (watchlist pages use the same rule). */
+export function relatedReportsCondition(topic: Topic) {
+  if (!topic.relatedTags.length && !topic.relatedKeywords.length) return null;
+  const byTag: SqlFragment = topic.relatedTags.length ? sql`p.tags && ${topic.relatedTags}::text[]` : sql`FALSE`;
+  const byKeyword: SqlFragment = topic.relatedKeywords.length ? keywordMatch(sql`${topic.relatedKeywords}::text[]`) : sql`FALSE`;
+  return relatedMatch(byTag, byKeyword);
+}
+
 /** One membership rule for topic discovery and a single topic's page and count. */
-function topicMatch(tags: ReturnType<typeof sql>, pattern: ReturnType<typeof sql>) {
-  return sql`p.tags && ${tags} AND (${pattern} IS NULL OR p.title ~* ${pattern} OR coalesce(p.original_title, '') ~* ${pattern}
+function topicMatch(
+  tags: SqlFragment,
+  pattern: SqlFragment,
+  relatedTags: SqlFragment | null = null,
+  relatedKeywords: SqlFragment | null = null,
+) {
+  const subject = sql`p.tags && ${tags} AND (${pattern} IS NULL OR p.title ~* ${pattern} OR coalesce(p.original_title, '') ~* ${pattern}
     OR (SELECT count(*) FROM unnest(p.tags) AS e(tag) WHERE e.tag LIKE 'entity:%') = 1)`;
+  if (relatedTags === null && relatedKeywords === null) return subject;
+  const byTag: SqlFragment = relatedTags === null ? sql`FALSE` : sql`p.tags && (${relatedTags})::text[]`;
+  const byKeyword: SqlFragment = relatedKeywords === null ? sql`FALSE` : keywordMatch(relatedKeywords);
+  return sql`(${subject} OR (${relatedMatch(byTag, byKeyword)}))`;
 }
 
 /**
@@ -108,17 +146,25 @@ function topicMatch(tags: ReturnType<typeof sql>, pattern: ReturnType<typeof sql
  * title names it or it is the report's only subject company.
  */
 export function topicMembership(topics: Topic[] = TOPICS) {
-  const rows = topics.map((t) => ({ slug: t.slug, tags: t.tags, pattern: t.pattern, position: position(t.slug) }));
+  const rows = topics.map((t) => ({
+    slug: t.slug, tags: t.tags, pattern: t.pattern, related_tags: t.relatedTags, related_keywords: t.relatedKeywords, position: position(t.slug),
+  }));
   return sql`ARRAY(
-    SELECT t.slug FROM jsonb_to_recordset(${sql.json(rows)}::jsonb) AS t(slug text, tags text[], pattern text, position int)
-    WHERE ${topicMatch(sql`t.tags`, sql`t.pattern`)}
+    SELECT t.slug FROM jsonb_to_recordset(${sql.json(rows)}::jsonb) AS t(slug text, tags text[], pattern text, related_tags text[], related_keywords text[], position int)
+    WHERE ${topicMatch(
+      sql`t.tags`, sql`t.pattern`,
+      sql`CASE WHEN cardinality(t.related_tags) > 0 THEN t.related_tags END`,
+      sql`CASE WHEN cardinality(t.related_keywords) > 0 THEN t.related_keywords END`,
+    )}
     ORDER BY t.position)`;
 }
 
 /** Report `p` is in topic `t`; the tag overlap comes first, for the tags index. */
 function inTopic(t: Topic) {
-  const pattern: ReturnType<typeof sql> = t.pattern === null ? sql`NULL::text` : sql`${t.pattern}::text`;
-  return topicMatch(sql`${t.tags}::text[]`, pattern);
+  const pattern: SqlFragment = t.pattern === null ? sql`NULL::text` : sql`${t.pattern}::text`;
+  const relatedTags: SqlFragment | null = t.relatedTags.length ? sql`${t.relatedTags}::text[]` : null;
+  const relatedKeywords: SqlFragment | null = t.relatedKeywords.length ? sql`${t.relatedKeywords}::text[]` : null;
+  return topicMatch(sql`${t.tags}::text[]`, pattern, relatedTags, relatedKeywords);
 }
 
 // ---------------------------------------------------------------------------------------------------
