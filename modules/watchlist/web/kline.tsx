@@ -1,10 +1,10 @@
-// 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量，并把这个主题下的新闻和公告按日期贴上去。
+// 主题页上的 K 线：最近 120 根前复权日线，蜡烛 + MA20 + 成交量，右侧单独一块筹码分布，并把这个主题下的新闻和公告按日期贴上去。
 // 鼠标（或手指）划过看某一天：十字线 + 上方的当日数据与当天的事件标题。
 // 自己画 SVG，不引图表库：一份静态图，跟着深浅色主题走，也不增加前端依赖。
 import { useId, useState, type MouseEvent, type PointerEvent } from "react";
 import type { ChartMarker, ChipDistribution, KLineBar } from "./api-types.ts";
 
-const WIDTH = 720;
+const BASE_WIDTH = 720;
 const PRICE_TOP = 26;
 const PRICE_BOTTOM = 176;
 const EVENT_LANE = 186;
@@ -12,10 +12,13 @@ const VOLUME_TOP = 200;
 const VOLUME_BOTTOM = 246;
 const DATE_LINE = 258;
 const LEFT = 8;
-const RIGHT = 66;
-const PLOT_WIDTH = WIDTH - LEFT - RIGHT;
-/** 筹码条从价格区右边缘往左伸的最大宽度。 */
-const CHIP_WIDTH = 96;
+const PLOT_WIDTH = 646;
+const PLOT_RIGHT = LEFT + PLOT_WIDTH;
+const PRICE_LABEL_X = PLOT_RIGHT + 58;
+/** 筹码分布在 K 线右边单独一块，和蜡烛、价格刻度不重叠。 */
+const CHIP_LEFT = PRICE_LABEL_X + 8;
+const CHIP_WIDTH = 110;
+const WIDTH = CHIP_LEFT + CHIP_WIDTH + 10;
 
 /** 简单移动平均；不足 20 根的头部留空。 */
 function movingAverage(bars: readonly KLineBar[], window = 20): Array<number | null> {
@@ -107,10 +110,12 @@ export function KLine({ bars, markers, chips = null, label }: {
     ? Math.max(1, Math.min(4, Math.abs(priceY(chips!.buckets[0]!.price - chipStep / 2) - priceY(chips!.buckets[0]!.price + chipStep / 2))))
     : 2;
 
+  const hasChips = chips !== null && chipMax > 0;
+  const viewWidth = hasChips ? WIDTH : BASE_WIDTH;
   const indexAt = (event: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>): number | null => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width) return null;
-    const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
+    const x = ((event.clientX - rect.left) / rect.width) * viewWidth;
     const index = Math.floor((x - LEFT) / slot);
     return index >= 0 && index < bars.length ? index : null;
   };
@@ -173,7 +178,7 @@ export function KLine({ bars, markers, chips = null, label }: {
       </div>
 
       <svg
-        viewBox={`0 0 ${WIDTH} 270`}
+        viewBox={`0 0 ${viewWidth} 270`}
         className="mt-1 h-auto w-full"
         role="img"
         aria-label={`${label} 近 ${bars.length} 个交易日 K 线，最新收盘 ${last}`}
@@ -183,8 +188,8 @@ export function KLine({ bars, markers, chips = null, label }: {
       >
         {ticks.map((value) => (
           <g key={`tick-${value}`}>
-            <line x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={priceY(value)} y2={priceY(value)} className="stroke-line-soft" strokeWidth="1" />
-            <text x={WIDTH - 4} y={priceY(value) + 3} textAnchor="end" className="fill-ink-4 text-ui-micro-8">
+            <line x1={LEFT} x2={PLOT_RIGHT} y1={priceY(value)} y2={priceY(value)} className="stroke-line-soft" strokeWidth="1" />
+            <text x={PRICE_LABEL_X} y={priceY(value) + 3} textAnchor="end" className="fill-ink-4 text-ui-micro-8">
               {value.toFixed(2)}
             </text>
           </g>
@@ -221,31 +226,38 @@ export function KLine({ bars, markers, chips = null, label }: {
           <path d={line(maPoints)} fill="none" className="stroke-accent" strokeWidth="1.4" strokeLinejoin="round" />
         ) : null}
 
-        {/* 筹码分布叠在价格区右侧：获利盘红、套牢盘绿，虚线是平均成本；超出当前价格区间的部分裁掉。 */}
+        {/* 筹码分布在右侧单独一块：获利盘红、套牢盘绿，虚线是平均成本；超出当前价格区间的部分裁掉。 */}
         <defs>
           <clipPath id={clipId}>
-            <rect x={LEFT} y={PRICE_TOP} width={PLOT_WIDTH} height={PRICE_BOTTOM - PRICE_TOP} />
+            <rect x={CHIP_LEFT} y={PRICE_TOP} width={CHIP_WIDTH} height={PRICE_BOTTOM - PRICE_TOP} />
           </clipPath>
         </defs>
-        {chips && chipMax > 0 ? (
-          <g clipPath={`url(#${clipId})`} aria-hidden="true">
-            {chips.buckets.map((bucket) => {
-              const width = (bucket.weight / chipMax) * CHIP_WIDTH;
-              if (width < 0.3) return null;
-              const y = priceY(bucket.price);
-              return (
-                <rect
-                  key={bucket.price}
-                  x={LEFT + PLOT_WIDTH - width} y={y - chipHeight / 2} width={width} height={chipHeight}
-                  className={bucket.price <= lastClose ? "fill-hot/30" : "fill-ok/30"}
-                />
-              );
-            })}
+        {hasChips ? (
+          <>
             <line
-              x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={priceY(chips.avgCost)} y2={priceY(chips.avgCost)}
-              className="stroke-accent" strokeWidth="1" strokeDasharray="3 3"
+              x1={CHIP_LEFT - 6} x2={CHIP_LEFT - 6} y1={PRICE_TOP} y2={PRICE_BOTTOM}
+              className="stroke-line" strokeWidth="1"
             />
-          </g>
+            <text x={CHIP_LEFT} y={PRICE_TOP - 8} className="fill-ink-4 text-ui-micro-8">筹码分布</text>
+            <g clipPath={`url(#${clipId})`} aria-hidden="true">
+              {chips!.buckets.map((bucket) => {
+                const width = (bucket.weight / chipMax) * CHIP_WIDTH;
+                if (width < 0.3) return null;
+                const y = priceY(bucket.price);
+                return (
+                  <rect
+                    key={bucket.price}
+                    x={CHIP_LEFT} y={y - chipHeight / 2} width={width} height={chipHeight}
+                    className={bucket.price <= lastClose ? "fill-hot/50" : "fill-ok/50"}
+                  />
+                );
+              })}
+              <line
+                x1={CHIP_LEFT} x2={CHIP_LEFT + CHIP_WIDTH} y1={priceY(chips!.avgCost)} y2={priceY(chips!.avgCost)}
+                className="stroke-accent" strokeWidth="1" strokeDasharray="3 3"
+              />
+            </g>
+          </>
         ) : null}
 
         {/* 事件点：新闻在顶部一列，公告在成交量上方一列；风险类公告用红色。 */}
@@ -274,9 +286,9 @@ export function KLine({ bars, markers, chips = null, label }: {
           />
         ) : null}
 
-        <line x1={LEFT} x2={LEFT + PLOT_WIDTH} y1={VOLUME_BOTTOM} y2={VOLUME_BOTTOM} className="stroke-line" strokeWidth="1" />
+        <line x1={LEFT} x2={PLOT_RIGHT} y1={VOLUME_BOTTOM} y2={VOLUME_BOTTOM} className="stroke-line" strokeWidth="1" />
         <text x={LEFT} y={DATE_LINE} className="fill-ink-4 text-ui-micro-8">{first}</text>
-        <text x={LEFT + PLOT_WIDTH} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
+        <text x={PLOT_RIGHT} y={DATE_LINE} textAnchor="end" className="fill-ink-4 text-ui-micro-8">{last}</text>
       </svg>
       {chips ? (
         <p className="mt-1 text-ui-caption text-ink-4">
@@ -288,7 +300,7 @@ export function KLine({ bars, markers, chips = null, label }: {
         </p>
       ) : null}
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。右侧横向条是最近一个交易日的筹码分布，红色为获利盘、绿色为套牢盘，虚线为平均成本。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。右侧独立区域是最近一个交易日的筹码分布，红色为获利盘、绿色为套牢盘，虚线为平均成本。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
