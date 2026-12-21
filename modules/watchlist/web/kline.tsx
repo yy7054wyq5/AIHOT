@@ -107,7 +107,7 @@ export function KLine({ bars, markers, chips = null, label }: {
     ? Math.abs(chips.buckets[1]!.price - chips.buckets[0]!.price)
     : 0;
   const chipHeight = chipStep > 0
-    ? Math.max(1, Math.min(4, Math.abs(priceY(chips!.buckets[0]!.price - chipStep / 2) - priceY(chips!.buckets[0]!.price + chipStep / 2))))
+    ? Math.max(1, Math.min(5, Math.abs(priceY(chips!.buckets[0]!.price - chipStep / 2) - priceY(chips!.buckets[0]!.price + chipStep / 2))))
     : 2;
 
   const hasChips = chips !== null && chipMax > 0;
@@ -242,7 +242,7 @@ export function KLine({ bars, markers, chips = null, label }: {
             <g clipPath={`url(#${clipId})`} aria-hidden="true">
               {chips!.buckets.map((bucket) => {
                 const width = (bucket.weight / chipMax) * CHIP_WIDTH;
-                if (width < 0.3) return null;
+                if (width < 0.1) return null;
                 const y = priceY(bucket.price);
                 return (
                   <rect

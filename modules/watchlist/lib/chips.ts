@@ -4,7 +4,7 @@ import type { ChipBucket, ChipDistribution } from "../web/api-types.ts";
 import type { DailyBar } from "./daily.ts";
 
 export const CHIP_LOOKBACK = 750;
-const BUCKETS = 60;
+const BUCKETS = 300;
 /** 少于这么多根带换手率的日线算不出有意义的分布，宁可不显示。 */
 const MIN_BARS = 20;
 
