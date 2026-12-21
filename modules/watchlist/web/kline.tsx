@@ -15,10 +15,11 @@ const LEFT = 8;
 const PLOT_WIDTH = 646;
 const PLOT_RIGHT = LEFT + PLOT_WIDTH;
 const PRICE_LABEL_X = PLOT_RIGHT + 58;
-/** 筹码分布在 K 线右边单独一块，和蜡烛、价格刻度不重叠。 */
+/** 筹码分布在 K 线右边单独一块，和蜡烛、价格刻度不重叠；它有自己覆盖 750 天的价格刻度。 */
 const CHIP_LEFT = PRICE_LABEL_X + 8;
 const CHIP_WIDTH = 110;
-const WIDTH = CHIP_LEFT + CHIP_WIDTH + 10;
+const CHIP_AXIS_WIDTH = 42;
+const WIDTH = CHIP_LEFT + CHIP_WIDTH + CHIP_AXIS_WIDTH + 4;
 
 /** 简单移动平均；不足 20 根的头部留空。 */
 function movingAverage(bars: readonly KLineBar[], window = 20): Array<number | null> {
@@ -106,8 +107,12 @@ export function KLine({ bars, markers, chips = null, label }: {
   const chipStep = chips && chips.buckets.length > 1
     ? Math.abs(chips.buckets[1]!.price - chips.buckets[0]!.price)
     : 0;
-  const chipHeight = chipStep > 0
-    ? Math.max(1, Math.min(5, Math.abs(priceY(chips!.buckets[0]!.price - chipStep / 2) - priceY(chips!.buckets[0]!.price + chipStep / 2))))
+  const chipLow = chips && chips.buckets.length ? chips.buckets[0]!.price : 0;
+  const chipHigh = chips && chips.buckets.length ? chips.buckets.at(-1)!.price : 0;
+  const chipSpan = chipHigh - chipLow || 1;
+  const chipY = (value: number) => PRICE_BOTTOM - ((value - chipLow) / chipSpan) * (PRICE_BOTTOM - PRICE_TOP);
+  const chipHeight = chips && chipStep > 0
+    ? Math.max(1, Math.min(4, Math.abs(chipY(chips.buckets[0]!.price - chipStep / 2) - chipY(chips.buckets[0]!.price + chipStep / 2))))
     : 2;
 
   const hasChips = chips !== null && chipMax > 0;
@@ -243,7 +248,7 @@ export function KLine({ bars, markers, chips = null, label }: {
               {chips!.buckets.map((bucket) => {
                 const width = (bucket.weight / chipMax) * CHIP_WIDTH;
                 if (width < 0.1) return null;
-                const y = priceY(bucket.price);
+                const y = chipY(bucket.price);
                 return (
                   <rect
                     key={bucket.price}
@@ -253,10 +258,19 @@ export function KLine({ bars, markers, chips = null, label }: {
                 );
               })}
               <line
-                x1={CHIP_LEFT} x2={CHIP_LEFT + CHIP_WIDTH} y1={priceY(chips!.avgCost)} y2={priceY(chips!.avgCost)}
+                x1={CHIP_LEFT} x2={CHIP_LEFT + CHIP_WIDTH} y1={chipY(chips!.avgCost)} y2={chipY(chips!.avgCost)}
                 className="stroke-accent" strokeWidth="1" strokeDasharray="3 3"
               />
             </g>
+            {[chipHigh, (chipHigh + chipLow) / 2, chipLow].map((value) => (
+              <text
+                key={`chip-tick-${value}`}
+                x={CHIP_LEFT + CHIP_WIDTH + 4} y={chipY(value) + 3}
+                className="fill-ink-4 text-ui-micro-8"
+              >
+                {value.toFixed(2)}
+              </text>
+            ))}
           </>
         ) : null}
 
@@ -300,7 +314,7 @@ export function KLine({ bars, markers, chips = null, label }: {
         </p>
       ) : null}
       <figcaption className="mt-1 text-ui-micro-8 text-ink-4">
-        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。右侧独立区域是最近一个交易日的筹码分布，红色为获利盘、绿色为套牢盘，虚线为平均成本。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
+        近 {bars.length} 个交易日，前复权；红线为涨、绿线为跌，下方为成交量。右侧独立区域是最近一个交易日的筹码分布，使用自己的价格刻度覆盖近 750 个交易日，红色为获利盘、绿色为套牢盘，虚线为平均成本。圆点是这个主题的精选新闻（顶部）和自选股公告（成交量上方）：有发布时刻的新闻按它对应交易日的收盘涨跌标红或标绿（交易日 15:00 前看当天，之后看下一个交易日），只有日期的保持灰色。划过看当天的数据和标题，以及该股事件后 5 天相对沪深300 的涨跌与超额；点一下某一天把当天固定住（划过别的日期也不变），再点一下取消。数据可能延迟，不构成投资建议。
       </figcaption>
     </figure>
   );
