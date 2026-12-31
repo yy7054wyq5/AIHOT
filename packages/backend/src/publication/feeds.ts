@@ -34,7 +34,7 @@ const when = ENGLISH?.editionWhen ?? { daily: "daily", weekly: "weekly", monthly
 
 const FEEDS = {
   "selected": {
-    path: "/feed.xml", homePath: "/", pollHintMinutes: 30,
+    path: "/feed.xml", homePath: "/featured", pollHintMinutes: 30,
     title: L(`${SITE.name} — 精选`, `${SITE.name} — Top Picks`),
     description: L(
       `最新 ${ITEMS_KEPT} 条 ${SITE.name} 精选摘要，附站内阅读与原文链接；想在阅读器里直接看全文，可改订 /feed/full.xml。`,
@@ -42,7 +42,7 @@ const FEEDS = {
     ),
   },
   "selected-full": {
-    path: "/feed/full.xml", homePath: "/", pollHintMinutes: 30,
+    path: "/feed/full.xml", homePath: "/featured", pollHintMinutes: 30,
     title: L(`${SITE.name} — 精选全文`, `${SITE.name} — Top Picks, Full Text`),
     description: L(
       `最新 ${ITEMS_KEPT} 条 ${SITE.name} 精选；允许转载的来源会直接附上全文，其余提供摘要与阅读链接。`,
@@ -236,14 +236,14 @@ export async function itemFeed(kind: ItemFeedKind, category: PublicApiCategoryKe
         description: includeContent
           ? `${SITE.name} top picks in ${label}, in English: sources that allow republishing come with their original full text (not those written in Chinese), the rest with a summary and links.`
           : `${SITE.name} top picks in ${label}, in English, for following just what you care about.`,
-        homePath: inLanguage("/", "en"), selfPath, ttl: m.pollHintMinutes,
+        homePath: inLanguage("/featured", "en"), selfPath, ttl: m.pollHintMinutes,
       }
       : {
         title: includeContent ? `${SITE.name} — ${label}全文` : `${SITE.name} — ${label}`,
         description: includeContent
           ? `${SITE.name}「${label}」分类精选：允许转载的来源直接附上全文，其余提供摘要与阅读链接。`
           : `${SITE.name}「${label}」分类精选摘要，方便只订阅自己关心的方向。`,
-        homePath: "/", selfPath, ttl: m.pollHintMinutes,
+        homePath: "/featured", selfPath, ttl: m.pollHintMinutes,
       };
   }
   const items = shown.map((r) => itemXml(r, includeContent, lang));

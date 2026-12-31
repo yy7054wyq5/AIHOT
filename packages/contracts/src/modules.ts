@@ -5,7 +5,10 @@
 import type { RedirectRule } from "./http-policy.ts";
 
 export interface ModulePage {
-  /** The address without its leading slash, as React Router writes it: "guides/:slug". */
+  /**
+   * The address without its leading slash, as React Router writes it: "guides/:slug".
+   * An empty path is the site's home page ("/"), rendered as the index route.
+   */
   path: string;
   /** The route module, relative to the module's folder. */
   file: string;
@@ -49,6 +52,7 @@ export interface ModuleDeclaration {
 export function defineModule(module: ModuleDeclaration): ModuleDeclaration {
   for (const item of module.pages ?? []) for (const page of "layout" in item ? item.pages : [item]) {
     if (page.gray && page.admin) throw new Error("A page cannot be both gray and admin");
+    if (!page.path && (page.gray || page.admin)) throw new Error("The home page cannot be gray or admin");
     if (page.admin && "layout" in item) throw new Error("An admin page sits in the back office's shell, not a module's layout");
     if (page.admin && !page.nav) throw new Error("An admin page needs its name in the back office's sidebar (nav)");
   }

@@ -74,7 +74,7 @@ export function SearchOverlay() {
   // field does (filterKeep).
   const here = new URLSearchParams(search);
   const list = pagePath(pathname);
-  const keep: Record<string, string | null> = list === "/" || list === "/all"
+  const keep: Record<string, string | null> = list === "/featured" || list === "/all"
     ? { ...filterKeep(readFilters(here)), tab: list === "/all" && here.get("q") && here.get("tab") === "relevance" ? "relevance" : null }
     : {};
   const [more, setMore] = useState<Awaited<ReturnType<typeof loadSuggestions>> | null>(null);

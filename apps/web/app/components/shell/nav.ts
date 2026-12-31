@@ -28,7 +28,7 @@ const SECTIONS: Section[] = [
     key: "content",
     title: L("内容", "News"),
     items: [
-      { to: "/", label: L("精选", "Top Picks"), icon: IconBolt, end: true },
+      { to: "/featured", label: L("精选", "Top Picks"), icon: IconBolt, end: true },
       { to: "/all", label: L(subjectAfter("全部", "动态"), `All ${SITE.subject} News`), icon: IconList },
       { to: "/hot", label: L("热点榜", "Trending"), icon: IconFlame },
       { to: "/daily", label: L(withSubject("日报"), `${SITE.subject} Daily`), icon: IconDoc, covers: ["/weekly", "/monthly"] },
@@ -69,7 +69,7 @@ const UP = {
  * phone tab it sits under, `crumbs` its breadcrumb after the site's home.
  */
 export function navUp(entry: keyof typeof UP): { to: string; name: Phrase; back: Phrase; tab: TabKey; crumbs: Array<{ name: Phrase; path: string }> } {
-  if (!inNav(entry)) return { to: "/", name: L("精选", "Top Picks"), back: L("精选", "Top Picks"), tab: "featured", crumbs: [] };
+  if (!inNav(entry)) return { to: "/featured", name: L("精选", "Top Picks"), back: L("精选", "Top Picks"), tab: "featured", crumbs: [] };
   return { to: entry, ...UP[entry], crumbs: [{ name: UP[entry].name, path: entry }] };
 }
 
@@ -137,7 +137,7 @@ export interface Tab {
 }
 
 const ENGINE_TABS: Tab[] = [
-  { key: "featured", to: "/", label: L("精选", "Top Picks"), icon: IconBolt },
+  { key: "featured", to: "/featured", label: L("精选", "Top Picks"), icon: IconBolt },
   { key: "hot", to: "/hot", label: L("热点", "Trending"), icon: IconFlame },
   { key: "daily", to: "/daily", label: L("日报", "Daily"), icon: IconDoc, covers: ["/weekly", "/monthly"] },
   { key: "me", to: "/more", label: L("我的", "Me"), icon: IconUser, changelog: true },
@@ -163,5 +163,5 @@ export function rail(locale: Locale): Tab[] {
 /** A rail entry is lit on its pages; 我的 also on the pages that sit under it on phones. */
 export function railIsActive(tab: Tab, pathname: string, screenTab: TabKey | undefined): boolean {
   if (tab.key === "me") return pathname === tab.to || screenTab === "me";
-  return sidebarIsActive({ to: tab.to, end: tab.to === "/", covers: tab.covers }, pathname);
+  return sidebarIsActive({ to: tab.to, end: tab.to === "/" || tab.key === "featured", covers: tab.covers }, pathname);
 }

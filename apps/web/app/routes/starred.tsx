@@ -180,7 +180,7 @@ export default function StarredPage() {
         <div className="mt-3 flex flex-col items-center rounded-card border border-dashed border-line-strong px-6 py-12 text-center">
           <IconBookmark size={20} className="text-ink-4" />
           <p className="mt-3 text-ui-label text-ink-3">{t("还没有收藏。点卡片或文章里的书签，就能收进来。", "Nothing saved yet. Select the bookmark on any story to save it here.")}</p>
-          <Link to="/" className="mt-4 text-ui-caption-lg font-medium text-accent hover:text-accent-ink">
+          <Link to="/featured" className="mt-4 text-ui-caption-lg font-medium text-accent hover:text-accent-ink">
             {t("去看精选 →", "See Top Picks →")}
           </Link>
         </div>

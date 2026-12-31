@@ -109,7 +109,7 @@ export function ItemPreview({ preview }: { preview: FeedItemSummary }) {
     <div className="mx-auto max-w-[var(--page-max-reading)] pb-8">
       {/* 更多 is there while loading too, so the bar does not change when the article arrives. */}
       <PhoneBar
-        back={{ to: preview.selected ? "/" : "/all", label: preview.selected ? t("精选", "Top Picks") : t("全部", "All") }}
+        back={{ to: preview.selected ? "/featured" : "/all", label: preview.selected ? t("精选", "Top Picks") : t("全部", "All") }}
         title={isPost ? preview.x!.authorName : preview.title}
         actions={
           <BarButton label={t("更多操作", "More actions")} disabled className="disabled:opacity-40">
@@ -168,7 +168,7 @@ export function ItemGone() {
   const gone = isRouteErrorResponse(error) && error.status === 404;
   return (
     <div className="mx-auto max-w-sm pb-8">
-      <PhoneBar back={{ to: "/", label: t("精选", "Top Picks") }} />
+      <PhoneBar back={{ to: "/featured", label: t("精选", "Top Picks") }} />
       <div className="py-24 text-center">
         <div className="text-ui-heading font-bold text-ink">{gone ? t("找不到这篇内容", "Article not found") : t("暂时无法加载", "Can't load this page")}</div>
         <p className="mt-2 text-ui-label-lg leading-relaxed text-ink-3">{gone ? t("链接可能有误，或者这篇内容已经下架。", "The link may be wrong, or this article has been taken down.") : t("服务暂时繁忙，请稍后再试。", "The service is busy right now. Please try again later.")}</p>

@@ -10,6 +10,7 @@ const upstreamPaths: string[] = [];
 const api = fakeApi((url, _res, req) => {
   upstreamPaths.push(req.url ?? "");
   if (url.pathname === "/api/site/timeline") return { cards: [], nextCursor: null, dayCounts: {}, hot: [], filters: { category: null, channel: null, tag: null } };
+  if (url.pathname === "/api/site/brain") return { stocks: [], generatedAt: new Date().toISOString(), csrf: "fixture" };
 });
 
 before(async () => { web = await startWebServer(api); });
@@ -37,7 +38,8 @@ test("origin-form slashes keep the router's homepage and unknown-route semantics
       const res = await raw(path, method);
       assert.equal(res.status, 200, `${method} ${path}: ${web.logs()}`);
       assert.equal(res.headers["content-type"], home.headers["content-type"]);
-      assert.match(res.headers["cache-control"] ?? "", /^public, max-age=\d+, s-maxage=\d+, must-revalidate$/);
+      assert.equal(res.headers["cache-control"], home.headers["cache-control"]);
+      assert.equal(res.headers["cache-control"], "private, no-store");
       if (method === "HEAD") assert.equal(res.body, "");
     }
     for (const path of ["/unknown-page", "//unknown-page", "//evil.invalid/unknown-page", "//unknown-page.data?token=private"]) {

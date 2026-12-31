@@ -49,7 +49,7 @@ export function CategoryTabs({ base, category, channel = "all", layoutId, classN
  * The phone bar of 精选 and 全部: the brand, the 精选 | 全部 switch (a filter in use carries over), and
  * buttons for the filter sheet and search.
  */
-export function FeedBar({ base, category, channel }: { base: "/" | "/all"; category: CategoryKey | null; channel: ChannelKey }) {
+export function FeedBar({ base, category, channel }: { base: "/featured" | "/all"; category: CategoryKey | null; channel: ChannelKey }) {
   const [params] = useSearchParams();
   const t = useT();
   const scope = (to: string) => {
@@ -69,9 +69,9 @@ export function FeedBar({ base, category, channel }: { base: "/" | "/all"; categ
             size="sm"
             layoutId="feed-scope"
             label={t("看精选或全部", "Top Picks or All")}
-            active={base === "/" ? "featured" : "all"}
+            active={base === "/featured" ? "featured" : "all"}
             items={[
-              { key: "featured", label: t("精选", "Top Picks"), ...scope("/"), resetScroll: true, prefetchOnPress: true },
+              { key: "featured", label: t("精选", "Top Picks"), ...scope("/featured"), resetScroll: true, prefetchOnPress: true },
               { key: "all", label: t("全部", "All"), ...scope("/all"), resetScroll: true, prefetchOnPress: true },
             ]}
           />

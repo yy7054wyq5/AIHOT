@@ -280,7 +280,7 @@ export default function AboutPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3 lg:pb-2">
-          <IntentLink to="/" className={buttonClass("primary", "lg")}>
+          <IntentLink to="/featured" className={buttonClass("primary", "lg")}>
             {t(<>看今天的精选 <IconArrowRight size={15} /></>, <>See today's top picks <IconArrowRight size={15} /></>)}
           </IntentLink>
           <IntentLink to="/daily" className={buttonClass("secondary", "lg")}>

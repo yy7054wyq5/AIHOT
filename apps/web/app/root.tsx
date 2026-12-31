@@ -162,7 +162,7 @@ export function ErrorBoundary() {
           {!notFound && <Link reloadDocument to={pathname + search + hash} className={buttonClass("primary")}>
             {t("重新加载", "Reload")}
           </Link>}
-          <Link reloadDocument to="/" className={buttonClass(notFound ? "primary" : "secondary")}>
+          <Link reloadDocument to="/featured" className={buttonClass(notFound ? "primary" : "secondary")}>
             {t("回到精选", "Back to Top Picks")}
           </Link>
           <Link reloadDocument to="/all" className={buttonClass("secondary")}>

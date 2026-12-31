@@ -26,6 +26,7 @@ const api = fakeApi(async (url, res, req) => {
     res.setHeader("Cache-Control", "public, max-age=30, s-maxage=30");
     return { filters, cards: [], nextCursor: null, dayCounts: [], hot: null };
   }
+  if (url.pathname === "/api/site/brain") return { stocks: [], generatedAt: new Date().toISOString(), csrf: "fixture" };
   if (url.pathname === "/api/site/hot") return { entries: [] };
   if (url.pathname === "/api/site/pool") {
     return { filters: { channel: "all", category: null, tag: null, q: null, tab: null }, items: [], tagTopics: {}, page: Number(url.searchParams.get("page") ?? 1), pageCount: 3, total: 0, todayCount: 0, freshness: new Date().toISOString() };
@@ -56,7 +57,7 @@ after(() => web.stop());
 
 test("public route subsets produce the same complete navigation data; filters still differ", async () => {
   const answers = await Promise.all(["", "?_routes=root", "?_routes=routes%2Fhome", "?_routes=unknown"].map(async (query) => {
-    const res = await fetch(`${origin}/_.data${query}`);
+    const res = await fetch(`${origin}/featured.data${query}`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get("Cache-Control")!, /^public,/);
     assert.equal(res.headers.get("X-Accel-Expires"), `@${deadline}`);
@@ -67,7 +68,7 @@ test("public route subsets produce the same complete navigation data; filters st
   }));
   assert.ok(answers.every((body) => body === answers[0]));
   const category = CATEGORY_KEYS.at(-1)!;
-  const filtered = await fetch(`${origin}/_.data?category=${category}&_routes=root`);
+  const filtered = await fetch(`${origin}/featured.data?category=${category}&_routes=root`);
   const body = await filtered.text();
   assert.ok(body.includes(category));
   assert.notEqual(body, answers[0]);
@@ -88,13 +89,13 @@ test("navigation streams are plain text for download managers, including errors"
 });
 
 test("HTML and navigation share freshness; cookies do not personalize public results", async () => {
-  const html = await fetch(`${origin}/`);
+  const html = await fetch(`${origin}/featured`);
   assert.equal(html.status, 200);
   assert.equal(html.headers.get("X-Accel-Expires"), `@${deadline}`);
   assert.match(await html.text(), /精选/);
   // The api's deadline also fixes the result's own expiry, so reads seconds apart compare byte for byte.
-  const plain = await fetch(`${origin}/_.data`);
-  const signedIn = await fetch(`${origin}/_.data?_routes=root`, { headers: { cookie: "admin_session=private; reader=returning" } });
+  const plain = await fetch(`${origin}/featured.data`);
+  const signedIn = await fetch(`${origin}/featured.data?_routes=root`, { headers: { cookie: "admin_session=private; reader=returning" } });
   assert.match(plain.headers.get("Cache-Control")!, /^public,/);
   assert.equal(plain.headers.get("X-Accel-Expires"), `@${deadline}`);
   assert.equal(signedIn.headers.get("Set-Cookie"), null);
@@ -110,7 +111,7 @@ test("missing routes cannot be hidden by a root-only request; errors and redirec
     assert.equal(res.headers.get("X-Accel-Expires"), "0");
     await res.text();
   }
-  for (const [pathname, target] of [["/story/merged.data?_routes=root", "/story/surviving-story"], ["/_.data?q=search&_routes=root", "/all?q=search"]]) {
+  for (const [pathname, target] of [["/story/merged.data?_routes=root", "/story/surviving-story"], ["/featured.data?q=search&_routes=root", "/all?q=search"]]) {
     const res = await fetch(origin + pathname);
     assert.equal(res.status, 202);
     assert.equal(res.headers.get("Cache-Control"), "private, no-store");
@@ -137,6 +138,13 @@ test("admin data and actions never become public cache entries", async () => {
   await action.text();
 });
 
+test("the home page is the public brain page and is never cached", async () => {
+  const res = await fetch(`${origin}/`);
+  assert.equal(res.status, 200, web.logs());
+  assert.equal(res.headers.get("Cache-Control"), "private, no-store");
+  assert.match(await res.text(), /个股研判/);
+});
+
 test("gray pages are private like the admin's, whatever their route asks for", async () => {
   for (const pathname of ["/preview", "/preview/", "/preview/models", "/Preview/models", "/admin", "/admin/runs", "/admin/expiry"]) assert.equal(isPrivatePage(pathname), true, pathname);
   for (const pathname of ["/", "/previews", "/all", "/items/preview", "/administer"]) assert.equal(isPrivatePage(pathname), false, pathname);
@@ -152,7 +160,7 @@ test("browser freshness shares the selected deadline and never renews an expired
   const savedDeadline = deadline;
   try {
     deadline = Math.floor(Date.now() / 1000) + 20;
-    for (const pathname of ["/", "/_.data?_routes=routes%2Fhome"]) {
+    for (const pathname of ["/featured", "/featured.data?_routes=routes%2Fhome"]) {
       const res = await fetch(origin + pathname);
       const cc = res.headers.get("Cache-Control")!;
       const browser = Number(cc.match(/(?:^|,)\s*max-age=(\d+)/)![1]);
@@ -165,7 +173,7 @@ test("browser freshness shares the selected deadline and never renews an expired
       await res.text();
     }
     deadline = Math.floor(Date.now() / 1000) - 1;
-    await Promise.all(["/", "/_.data?_routes=routes%2Fhome"].map(async (pathname) => {
+    await Promise.all(["/featured", "/featured.data?_routes=routes%2Fhome"].map(async (pathname) => {
       const res = await fetch(origin + pathname);
       assert.equal(res.status, 200);
       assert.equal(res.headers.get("Cache-Control"), "no-cache");
@@ -180,8 +188,8 @@ test("browser freshness shares the selected deadline and never renews an expired
 // A withdrawal purges the list pages at their bare addresses (modules/ops/backend/purge.ts): a filtered or later page
 // is an entry of its own at the edge, gone only when it expires. Check every language the site serves.
 test("filtered and later list pages stay in shared caches a minute at most", async () => {
-  const pathnames = ["/?tag=x", "/?category=ai-models", "/_.data?tag=x", "/all?page=2", "/all.data?page=2"];
-  if (ENGLISH) pathnames.push("/en?tag=x", "/en.data?tag=x", "/en/all?page=2", "/en/all.data?page=2");
+  const pathnames = ["/featured?tag=x", "/featured?category=ai-models", "/featured.data?tag=x", "/all?page=2", "/all.data?page=2"];
+  if (ENGLISH) pathnames.push("/en/featured?tag=x", "/en/featured.data?tag=x", "/en/all?page=2", "/en/all.data?page=2");
   const savedDeadline = deadline;
   try {
     deadline = Math.floor(Date.now() / 1000) + 3600;

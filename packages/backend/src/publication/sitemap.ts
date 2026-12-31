@@ -106,7 +106,8 @@ export async function loadDiscoveryEntries(at = new Date(), limits?: { urls: num
   const topics = await topicPageCounts(at, !limits);
   // The terms and the privacy notice are in Chinese only.
   entries.push(
-    { loc: "/", revision: activity?.selected ?? "", changefreq: "hourly", priority: 1 },
+    { loc: "/", changefreq: "hourly", priority: 1 },
+    { loc: "/featured", revision: activity?.selected ?? "", changefreq: "hourly", priority: 1 },
     { loc: "/all", revision: activity?.listed ?? "", changefreq: "hourly", priority: 0.9 },
     { loc: "/daily", revision: reportRevision("daily"), changefreq: "daily", priority: 0.9 },
     { loc: "/hot", revision: limits ? undefined : sha256(stableJson((await latestHotRanking())?.entries ?? [])), changefreq: "hourly", priority: 0.9 },

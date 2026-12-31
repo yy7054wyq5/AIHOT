@@ -278,7 +278,7 @@ export default function FeedbackPage() {
               <>Your feedback number is <span className="mono font-semibold text-ink">#{state.id}</span>. We'll mention it if we reply.</>,
             )}
           </p>
-          <Link to={before ?? "/"} className="mt-8 inline-flex h-11 items-center rounded-full bg-ink px-6 text-ui-body-sm font-medium text-bg transition-opacity hover:opacity-90 lg:h-10 touch:h-11">
+          <Link to={before ?? "/featured"} className="mt-8 inline-flex h-11 items-center rounded-full bg-ink px-6 text-ui-body-sm font-medium text-bg transition-opacity hover:opacity-90 lg:h-10 touch:h-11">
             {before ? t("回到刚才的页面", "Back to where you were") : t("回到精选", "Back to Top Picks")}
           </Link>
         </div>

@@ -12,7 +12,7 @@ interface ReaderPage {
 
 /** Both editions render the same route module. Legal texts are published in Chinese only. */
 export const READER_PAGES: readonly ReaderPage[] = [
-  { path: "", file: "routes/home.tsx" },
+  { path: "featured", file: "routes/home.tsx" },
   { path: "all", file: "routes/all.tsx" },
   { path: "all/search-busy", file: "routes/search-busy.tsx", id: "all-search-busy" },
   { path: "search-busy", file: "routes/search-busy.tsx", id: "search-busy" },

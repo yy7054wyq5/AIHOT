@@ -5,7 +5,9 @@ import { englishPages, READER_PAGES } from "@aihot/contracts/reader-pages";
 
 /** A module's route module, from the app directory. */
 const file = (module: string, path: string) => `../../../modules/${module}/${path}`;
-const page = (module: string, p: ModulePage) => route(p.gray ? `preview/${p.path}` : p.admin ? `admin/${p.path}` : p.path, file(module, p.file), p.id ? { id: p.id } : {});
+const page = (module: string, p: ModulePage) => p.path === ""
+  ? index(file(module, p.file), p.id ? { id: p.id } : {})
+  : route(p.gray ? `preview/${p.path}` : p.admin ? `admin/${p.path}` : p.path, file(module, p.file), p.id ? { id: p.id } : {});
 
 /** The site's modules' pages, after the engine's; admin pages go into the back office's shell. */
 const modulePages: RouteConfigEntry[] = MODULES.flatMap((m) =>

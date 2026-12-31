@@ -1,11 +1,10 @@
 import { redirect, useLoaderData } from "react-router";
-import { SITE } from "@aihot/site";
 import type { Route } from "./+types/home";
 import type { TimelineResponse } from "@aihot/contracts/site";
 import { displayTagIn } from "@aihot/contracts/taxonomy";
 import { cachedPage, loadOr404, pagePathname } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
-import { filterKeep, filterParams, hasFeedFilters, itemListLd, listPath, pageMeta, readFilters, siteLd } from "../lib/seo";
+import { filterKeep, filterParams, hasFeedFilters, itemListLd, listPath, pageMeta, readFilters } from "../lib/seo";
 import { hotInNav } from "../components/shell/nav";
 import type { Screen } from "../components/shell/screens";
 import { Timeline } from "../features/feed/Timeline";
@@ -33,13 +32,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 export function meta({ loaderData, location }: Route.MetaArgs) {
   const locale = localeOf(location.pathname);
   const t = translator(locale);
-  const path = listPath("/", loaderData ? filterParams(loaderData.filters) : {});
+  const path = listPath("/featured", loaderData ? filterParams(loaderData.filters) : {});
   const titles = loaderData?.data.cards.map((c) => c.item.title) ?? [];
-  const jsonLd = path === "/" ? [...siteLd(locale), itemListLd("/", t("精选", "Top Picks"), titles, locale)] : undefined;
-  const tags = pageMeta({ locale, path, noindex: hasFeedFilters(loaderData?.filters), jsonLd });
-  // Webmaster platforms look for their verification tag on the (Chinese) home page only.
-  if (path !== "/" || locale === "en") return tags;
-  return [...tags, ...Object.entries(SITE.siteVerification).map(([name, content]) => ({ name, content }))];
+  const jsonLd = path === "/featured" ? itemListLd("/featured", t("精选", "Top Picks"), titles, locale) : undefined;
+  return pageMeta({ locale, path, noindex: hasFeedFilters(loaderData?.filters), jsonLd });
 }
 
 export default function Home() {
@@ -50,16 +46,16 @@ export default function Home() {
   return (
     <div className="pb-6">
       {/* Phones: the bar (精选 | 全部, filter, search), the filter in use, today's hot topics, the feed. */}
-      <FeedBar base="/" category={filters.category} channel={filters.channel} />
-      <ActiveFilters base="/" category={filters.category} channel={filters.channel} tag={filters.tag} />
+      <FeedBar base="/featured" category={filters.category} channel={filters.channel} />
+      <ActiveFilters base="/featured" category={filters.category} channel={filters.channel} tag={filters.tag} />
       <div className="lg:flex lg:items-center lg:gap-1.5">
         <h1 className="sr-only lg:not-sr-only lg:text-ui-heading-lg lg:font-semibold lg:leading-[1.3] lg:text-ink">
           {shownTag ? `#${shownTag}` : t("精选", "Top Picks")}
         </h1>
-        {filters.tag && <TagClear base="/" tag={filters.tag} />}
+        {filters.tag && <TagClear base="/featured" tag={filters.tag} />}
       </div>
       <div className="mb-5 mt-4 hidden items-center justify-between gap-4 lg:flex">
-        <CategoryTabs base="/" category={filters.category} channel={filters.channel} layoutId="home-cat-desk" className="min-w-0" />
+        <CategoryTabs base="/featured" category={filters.category} channel={filters.channel} layoutId="home-cat-desk" className="min-w-0" />
         <SearchField keep={filterKeep(filters)} />
       </div>
 

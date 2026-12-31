@@ -73,6 +73,7 @@ const api = createServer((req, res) => {
   res.setHeader("Content-Type", "application/json");
   const send = (value: unknown) => res.end(JSON.stringify(value));
   if (path === "/api/health") return send({ ok: true });
+  if (path === "/api/site/brain") return send({ stocks: [], generatedAt: at, csrf: "fixture" });
   if (path === "/api/site/hot") return send({ computedAt: at, windowHours: 48, entries: [] });
   if (path === "/api/site/timeline") return send({ filters: readFilters(url.searchParams), cards: [{ key: item.id, anchorAt: at, item, group: null }], nextCursor: null, hot: null, dayCounts: { "2026-10-04": 1 } });
   if (path === "/api/site/pool") return send({ filters: { ...readFilters(url.searchParams), q: url.searchParams.get("q"), tab: url.searchParams.get("tab") ?? "time" }, items: [item], page: Number(url.searchParams.get("page") ?? 1), pageCount: 3, total: 100, todayCount: 1, freshness: at });
@@ -110,8 +111,8 @@ function structured($: cheerio.CheerioAPI): Array<Record<string, unknown>> {
 
 test("feed navigation in both languages shares the same functional links across referral addresses", async () => {
   for (const locale of ENGLISH ? ["", "/en"] : [""]) {
-    for (const [route, query] of [["/", "tag=Agent"], ["/all", "q=model&tab=relevance&tag=Agent&page=2"]] as const) {
-      const path = (route === "/" ? locale || "/" : locale + route) + "?" + query;
+    for (const [route, query] of [["/featured", "tag=Agent"], ["/all", "q=model&tab=relevance&tag=Agent&page=2"]] as const) {
+      const path = locale + route + "?" + query;
       const links = async (address: string) => {
         const $ = await page(address);
         return $("main a[href]").toArray().map(el => $(el).attr("href"));
@@ -125,7 +126,7 @@ test("feed navigation in both languages shares the same functional links across 
 });
 
 test("filtered feeds keep their exact content address but leave indexing to the public landing pages", async () => {
-  for (const base of ["/", "/all"]) for (const query of ["channel=news", "category=ai-models", "tag=Agent", "channel=x&category=paper&tag=Agent"]) {
+  for (const base of ["/featured", "/all"]) for (const query of ["channel=news", "category=policy", "tag=Agent", "channel=x&category=industry&tag=Agent"]) {
     const $ = await page(`${base}?${query}&utm_source=fixture&anchorAt=old&deep=1`);
     assert.equal($("meta[name=robots]").attr("content"), "noindex, follow", `${base}?${query}`);
     assert.equal($("link[rel=canonical]").attr("href"), `${web.origin}${base}?${query}`);
@@ -137,7 +138,7 @@ test("filtered feeds keep their exact content address but leave indexing to the 
 });
 
 test("ordinary feed pages remain indexable and normalize ignored parameters", async () => {
-  for (const [requested, canonical] of [["/?channel=invalid&category=invalid&tag=%20&utm_source=fixture", "/"], ["/all?channel=all&tab=relevance&anchorAt=old&utm_source=fixture", "/all"]]) {
+  for (const [requested, canonical] of [["/featured?channel=invalid&category=invalid&tag=%20&utm_source=fixture", "/featured"], ["/all?channel=all&tab=relevance&anchorAt=old&utm_source=fixture", "/all"]]) {
     const $ = await page(requested!);
     assert.equal($("meta[name=robots]").attr("content"), "max-image-preview:large");
     assert.equal($("link[rel=canonical]").attr("href"), `${web.origin}${canonical}`);
@@ -294,7 +295,7 @@ test("English pages share the English cards; Chinese pages keep theirs", { skip:
   const english = await page(`/en/items/${item.id}`);
   assert.equal(image(english), `${web.origin}/og/en/items/${item.id}.png`);
   assert.equal(structured(english).find((entry) => entry["@type"] === "NewsArticle")!.image, `${web.origin}/og/en/items/${item.id}.png`);
-  assert.equal(image(await page("/en")), `${web.origin}/og/en/site.png`);
+  assert.equal(image(await page("/en/featured")), `${web.origin}/og/en/site.png`);
   const story_ = await page(`/en/story/${story.publicId}`);
   assert.equal(structured(story_).find((entry) => entry["@type"] === "CollectionPage")!.image, `${web.origin}/og/en/stories/${story.publicId}.png`);
   assert.equal(image(await page(`/items/${item.id}`)), `${web.origin}/og/items/${item.id}.png`);
