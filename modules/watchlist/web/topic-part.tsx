@@ -1,8 +1,8 @@
-// 自选股主题页上的行情：这只股票现在什么价位、今天涨跌多少、成交和量比多大，附一张近 120 日的 K 线。
-// 既没有行情也没有日线时不占位置（shows 返回 false），页面和以前一样。
+// 自选股主题页上的行情与个股研判：行情存在时展示近 120 日 K 线；个股研判按 topicSlug 读取。
 import type { TopicPagePart } from "@aihot/web/modules";
 import type { ChartMarker, ChipBucket, ChipDistribution, KLineBar, RelatedArticle, TopicWatchData, WatchlistQuoteView } from "./api-types.ts";
 import { KLine } from "./kline.tsx";
+import { BrainTopicSection } from "../../brain/web/topic-section.tsx";
 
 function chipsOf(value: unknown): ChipDistribution | null {
   if (!value || typeof value !== "object") return null;
@@ -35,7 +35,7 @@ function dataOf(data: unknown): TopicWatchData | null {
   const related = Array.isArray(value.related)
     ? (value.related as RelatedArticle[]).filter((item) => typeof item?.id === "string" && typeof item?.title === "string")
     : [];
-  return quote || bars.length ? { quote, bars, markers, chips, industry, concepts, related } : null;
+  return { quote, bars, markers, chips, industry, concepts, related };
 }
 
 const price = (value: number | null): string => (value === null ? "—" : value.toFixed(2));
@@ -74,15 +74,16 @@ function Quote({ quote }: { quote: WatchlistQuoteView }) {
 }
 
 export default {
-  name: "行情",
+  name: "行情与个股研判",
   shows: (data) => dataOf(data) !== null,
-  Block: ({ data, topic }: { data: unknown; topic: { name: string } }) => {
+  Block: ({ data, topic }: { data: unknown; topic: { name: string; slug: string } }) => {
     const value = dataOf(data);
     if (!value) return null;
+    const hasMarketData = !!value.quote || value.bars.length > 0;
     return (
       <div>
         {value.quote ? <Quote quote={value.quote} /> : null}
-        {value.industry || value.concepts.length ? (
+        {hasMarketData && (value.industry || value.concepts.length) ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-ui-caption text-ink-4">
             {value.industry ? (
               <span className="flex items-center gap-1.5">
@@ -98,7 +99,9 @@ export default {
             ) : null}
           </div>
         ) : null}
-        <KLine bars={value.bars} markers={value.markers} chips={value.chips} label={topic.name} />
+        {hasMarketData ? <KLine bars={value.bars} markers={value.markers} chips={value.chips} label={topic.name} /> : null}
+        <h2 className="mb-2 mt-5 text-ui-title-3 font-bold text-ink">个股研判</h2>
+        <BrainTopicSection topicSlug={topic.slug} />
         {value.related.length ? (
           <section className="mt-6">
             <h2 className="text-ui-title-3 font-black text-ink">相关动态</h2>

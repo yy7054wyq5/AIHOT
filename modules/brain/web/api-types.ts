@@ -158,3 +158,9 @@ export interface BrainOverview {
 export interface BrainPageData extends BrainOverview {
   csrf: string;
 }
+
+/** One stock's research data and a no-store token for the topic-page editor. */
+export interface BrainStockPageData {
+  stock: BrainStockView;
+  csrf: string;
+}

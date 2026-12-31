@@ -19,7 +19,7 @@ const CODE = `A${T}`;
 const CODE2 = `B${T}`;
 const VERIFY_STOCK = { code: `V${T}`, name: "验证股份", industry: "验证行业", concepts: ["验证概念"] };
 const MISSING_STOCK = { code: `M${T}`, name: "缺数据股份", industry: "缺数据行业", concepts: [] };
-const STOCK = { code: CODE, name: "测试股份", industry: "测试行业", concepts: ["回购", "测试概念"] };
+const STOCK = { code: CODE, name: "测试股份", topicSlug: "test-stock", industry: "测试行业", concepts: ["回购", "测试概念"] };
 const STOCK2 = { code: CODE2, name: "新闻股份", industry: "新闻行业", concepts: ["新闻概念"] };
 const ALL_STOCKS = [STOCK, STOCK2, VERIFY_STOCK, MISSING_STOCK];
 
@@ -647,6 +647,15 @@ test("public API reads without login, requires CSRF and same-origin JSON for wri
     assert.ok(body.stocks.some((stock) => stock.code === CODE));
     assert.ok(typeof body.csrf === "string" && body.csrf.length > 20);
     assert.equal(JSON.stringify(body).includes("receipt"), false);
+
+    const topic = await app.inject("/api/site/brain/test-stock");
+    assert.equal(topic.statusCode, 200);
+    assert.equal(topic.headers["cache-control"], "private, no-store");
+    const topicBody = topic.json() as { stock: { code: string }; csrf: string };
+    assert.equal(topicBody.stock.code, CODE);
+    assert.ok(typeof topicBody.csrf === "string" && topicBody.csrf.length > 20);
+    assert.equal(JSON.stringify(topicBody).includes(CODE2), false, "topic read only returns the matched stock");
+    assert.equal((await app.inject("/api/site/brain/unknown-topic")).statusCode, 404);
 
     const noCsrf = await app.inject({
       method: "POST", url: "/api/site/brain/profiles",

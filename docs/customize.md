@@ -133,7 +133,7 @@ node --env-file=.env modules/watchlist/scripts/signals.ts --refresh             
 
 ## 10. 个股研判：`modules/brain/`
 
-只围绕现有自选股的研究记录，做成了一个模块（`modules/brain/`，见 [架构](architecture.md#模块)）：首页 `/` 直接显示研判（原精选迁到 `/featured`），任何访问者都可以免登录查看并追加投资逻辑；旧的 `/admin/brain` 入口已移除。公开接口是 `GET /api/site/brain` 和 `POST /api/site/brain/profiles`，写入要求 JSON、同源来源和 `x-csrf-token`，只追加版本并保留审计，不把回执、模型、提示词或审计操作者放进公开响应；冻结证据里的文章按当前公开状态过滤，撤回后不再出现在公开页。研判不进入 RSS、公开 API 或 MCP：
+只围绕现有自选股的研究记录，做成了一个模块（`modules/brain/`，见 [架构](architecture.md#模块)）：首页 `/` 直接显示研判（原精选迁到 `/featured`），匹配自选股 `topicSlug` 的主题页也在 K 线后内嵌本股研判，任何访问者都可以免登录查看并追加投资逻辑；旧的 `/admin/brain` 入口已移除。公开接口 `GET /api/site/brain` 用于首页，`GET /api/site/brain/:topicSlug` 只读主题对应的一只股票（两者均 `private, no-store`），以及 `POST /api/site/brain/profiles`；写入要求 JSON、同源来源和 `x-csrf-token`，只追加版本并保留审计，不把回执、模型、提示词或审计操作者放进公开响应；冻结证据里的文章按当前公开状态过滤，撤回后不再出现在公开页。主题页的 CSRF 令牌不进入页面共享缓存。研判不进入 RSS、公开 API 或 MCP：
 
 | 它做什么 | 在哪 |
 |---|---|

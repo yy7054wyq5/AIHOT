@@ -12,8 +12,8 @@
 | `lib/verify.ts` | 收盘后按 `watchlist_daily` 自动复盘，只处理有方向的判断，弃权不验证 |
 | `lib/store.ts` | 五张表：`brain_profiles`（版本）、`brain_triggers`（触发与历史快照）、`brain_evidence`（来源/快照/捕获时间，含 `market` 量价快照）、`brain_judgments`（版本化判断）、`brain_checks`（复盘结果）；公开读取用 `readMarketBars`/`buildMarketSnapshot` 从最新已收盘日线重新计算已实现相对强弱，只搭配最近 14 天内可公开的公司公告或标题/摘要明确点名公司的新闻，不读取旧触发；公开页每只股票只展示有冻结量价快照且方向被证据支持的新版判断，旧记录、弃权和旧版无证据判断保留在库里但不进入列表与命中率；公开读取按 `publication/availability` 过滤已撤回或不可公开的文章证据 |
 | `lib/security.ts` | 公开写入的防跨站校验：短期 HMAC 令牌和同源 `Origin` 检查；令牌不是凭证 |
-| `server.ts` | 定时任务 `brain.judge`（每半小时，模型关闭时不排程）、`brain.verify`（工作日 15:50），公开接口 `GET /api/site/brain`、`POST /api/site/brain/profiles`（无需登录；写入要求 JSON、同源和 `x-csrf-token`） |
-| `web/page.tsx` | 首页 `/`：每只自选股的档案、投资逻辑版本与追加框、与预测列表分开的已实现相对强弱（历史表现，非预测）、带量价指标与日期的方向判断、触发事件、反证、复盘和证据快照；`web/index.ts` 提供侧栏和手机底栏入口 |
+| `server.ts` | 定时任务 `brain.judge`（每半小时，模型关闭时不排程）、`brain.verify`（工作日 15:50），公开接口 `GET /api/site/brain`、按主题 slug 读取单股的 `GET /api/site/brain/:topicSlug`（均为 `private, no-store`）、`POST /api/site/brain/profiles`（无需登录；写入要求 JSON、同源和 `x-csrf-token`） |
+| `web/page.tsx` | 首页 `/`：每只自选股的档案、投资逻辑版本与追加框、与预测列表分开的已实现相对强弱（历史表现，非预测）、带量价指标与日期的方向判断、触发事件、反证、复盘和证据快照；`topic-section.tsx` 供自选股主题页在 K 线后内嵌单股研判，显示最新判断并折叠更早历史，读取使用单股无缓存接口；`web/index.ts` 提供侧栏和手机底栏入口 |
 | `tests/` | 量价快照计算、身份匹配（标题/摘要点名、错误标签、防同名子串）、公告/新闻触发、模型实际收到的快照、旧数据隐藏、缺数据/冲突弃权、基线重研判与重复运行、已实现相对强弱与预测隔离、撤回、复盘 |
 
 ## 数据与版本

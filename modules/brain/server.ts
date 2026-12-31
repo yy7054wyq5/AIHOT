@@ -45,6 +45,13 @@ export function brainServer(stocks: readonly BrainStock[]) {
         reply.header("Cache-Control", "private, no-store");
         return { ...await readBrainOverview(stocks), csrf: issueBrainCsrf() };
       });
+      app.get<{ Params: { topicSlug: string } }>("/api/site/brain/:topicSlug", async (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        const stock = stocks.find((item) => item.topicSlug === req.params.topicSlug);
+        if (!stock) return reply.code(404).send({ detail: "Unknown watchlist topic." });
+        const [view] = (await readBrainOverview([stock])).stocks;
+        return { stock: view!, csrf: issueBrainCsrf() };
+      });
       app.post("/api/site/brain/profiles", async (req, reply) => {
         reply.header("Cache-Control", "private, no-store");
         const token = req.headers["x-csrf-token"];

@@ -333,17 +333,28 @@ function ProfileEditor({ stock, csrf, onSaved }: { stock: BrainStockView; csrf: 
   );
 }
 
-function StockSection({ stock, csrf, revalidate }: { stock: BrainStockView; csrf: string; revalidate: () => void }) {
+export function StockSection({
+  stock, csrf, revalidate, showIdentity = true, collapseOlderJudgments = false,
+}: {
+  stock: BrainStockView;
+  csrf: string;
+  revalidate: () => void;
+  showIdentity?: boolean;
+  collapseOlderJudgments?: boolean;
+}) {
+  const [latest, ...older] = stock.judgments;
   return (
     <section className="rounded-panel bg-surface p-4 ring-1 ring-line">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-ui-title-3 font-bold text-ink">{stock.name}</h2>
-        <span className="num text-ui-caption-lg text-ink-4">{stock.code}</span>
-        {stock.industry ? <span className="text-ui-caption text-ink-3">{stock.industry}</span> : null}
-        {stock.concepts.map((concept) => (
-          <span key={concept} className="rounded-full bg-bg-sunk px-2 py-0.5 text-ui-caption text-ink-3">{concept}</span>
-        ))}
-      </header>
+      {showIdentity ? (
+        <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 className="text-ui-title-3 font-bold text-ink">{stock.name}</h2>
+          <span className="num text-ui-caption-lg text-ink-4">{stock.code}</span>
+          {stock.industry ? <span className="text-ui-caption text-ink-3">{stock.industry}</span> : null}
+          {stock.concepts.map((concept) => (
+            <span key={concept} className="rounded-full bg-bg-sunk px-2 py-0.5 text-ui-caption text-ink-3">{concept}</span>
+          ))}
+        </header>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-3 text-ui-caption-lg text-ink-3">
         <span>有量价证据的方向判断 {stock.stats.directional} 条</span>
       </div>
@@ -354,7 +365,24 @@ function StockSection({ stock, csrf, revalidate }: { stock: BrainStockView; csrf
       <ProfileEditor stock={stock} csrf={csrf} onSaved={revalidate} />
       <section className="mt-5">
         <h3 className="text-ui-label-lg font-semibold text-ink">历史判断与复盘</h3>
-        {stock.judgments.length ? (
+        {collapseOlderJudgments ? (
+          <>
+            {latest ? <div className="mt-2"><Judgment judgment={latest} /></div> : null}
+            {older.length ? (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-ui-caption text-ink-3">更早的判断与复盘（{older.length} 条）</summary>
+                <div className="mt-2 space-y-3">
+                  {older.map((judgment) => <Judgment key={judgment.id} judgment={judgment} />)}
+                </div>
+              </details>
+            ) : null}
+            {!stock.judgments.length ? (
+              <p className="mt-2 text-ui-body-sm text-ink-3">
+                暂无可核对量价证据的方向判断。只有近期公司公告或明确涉及该公司的新闻、并且有判断前已收盘的日线量价与沪深300同期超额作为依据时，才会在这里展示方向判断和复盘；弃权记录和旧版无证据判断保留在库内，不会混入这里和命中率。
+              </p>
+            ) : null}
+          </>
+        ) : stock.judgments.length ? (
           <div className="mt-2 space-y-3">
             {stock.judgments.map((judgment) => <Judgment key={judgment.id} judgment={judgment} />)}
           </div>

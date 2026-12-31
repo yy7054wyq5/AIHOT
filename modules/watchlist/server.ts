@@ -224,7 +224,6 @@ export default defineServerModule({
         const data = (index ?? {}) as { quotes?: WatchlistQuoteView[]; bars?: Record<string, KLineBar[]>; chips?: Record<string, ChipDistribution | null>; benchmark?: KLineBar[]; announcements?: Record<string, ChartMarker[]>; related?: Record<string, RelatedArticle[]> };
         const quote = data.quotes?.find((entry) => entry.code === stock.code) ?? null;
         const bars = data.bars?.[stock.code] ?? [];
-        if (!quote && !bars.length) return null;
         const chips = data.chips?.[stock.code] ?? null;
         const benchmark = data.benchmark ?? [];
         // 事件后 5 天相对沪深300 的表现，和看板底部的同类统计同一个口径；日线不够 5 天时没有。
