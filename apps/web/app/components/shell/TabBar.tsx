@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useRevalidator } from "react-router";
 import { IntentLink } from "../ui/IntentLink";
-import { tabs, type TabKey } from "./nav";
+import { tabForPath, tabs, type TabKey } from "./nav";
+import { NavigationGroup } from "./NavigationGroup";
 import { noteScreen, rememberedTab, useScreen } from "./screens";
 import { markBack } from "./transitions";
 import { scrollBehavior } from "../../lib/motion";
@@ -29,7 +30,7 @@ export function TabBar({ changelogVersion }: { changelogVersion: string | null }
   const locale = useLocale();
   const t = useT();
   const items = tabs(locale);
-  const requested = screen.tab ?? restored ?? last.current ?? screen.home;
+  const requested = screen.tab ?? tabForPath(items, pathname)?.key ?? restored ?? last.current ?? screen.home;
   const active = requested && !items.some((t) => t.key === requested) ? "featured" : requested;
   useLayoutEffect(() => {
     // Do not overwrite a saved entry with the server fallback before hydration reads this browser's tab.
@@ -44,9 +45,13 @@ export function TabBar({ changelogVersion }: { changelogVersion: string | null }
       aria-label={t("底部导航", "Tabs")}
       className="fixed inset-x-0 bottom-0 z-40 bg-surface/90 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-[0_-1px_0_var(--line)] backdrop-blur-xl backdrop-saturate-150 lg:hidden"
     >
-      <div className="mx-auto grid h-[50px] max-w-[640px]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      <div
+        className="mx-auto grid h-[50px] max-w-[640px]"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map((tab) => {
           const on = tab.key === active;
+          if (tab.group) return <NavigationGroup key={tab.key} group={tab.group} variant="tab" active={on} />;
           const Icon = tab.icon;
           return (
             <IntentLink

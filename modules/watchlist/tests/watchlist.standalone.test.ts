@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parseAnnouncements, PROGRAM_NOISE } from "../lib/announcements.ts";
 import { inTradingHours, parseQuotes, quoteRequestUrl } from "../lib/quotes.ts";
 import { dailyRequestUrl, parseDaily } from "../lib/daily.ts";
-import { WATCHLIST } from "../lib/watchlist.ts";
+import { stockByTopicSlug, WATCHLIST } from "../lib/watchlist.ts";
 
 const NOW = Date.UTC(2026, 11, 10, 6, 30); // 2026-12-10 14:30 北京时间，周四
 
@@ -48,6 +48,13 @@ test("the quote request names every watchlist secid", () => {
   assert.equal(url.searchParams.get("secids"), WATCHLIST.map((stock) => stock.secid).join(","));
   assert.equal(url.searchParams.get("fltt"), "2");
   assert.match(url.searchParams.get("fields") ?? "", /f12/);
+});
+
+test("watchlist navigation follows each configured topic", () => {
+  const links = WATCHLIST.map((stock) => `/topics/${stock.topicSlug}`);
+  assert.equal(links.length, 6);
+  assert.equal(new Set(links).size, links.length);
+  for (const stock of WATCHLIST) assert.equal(stockByTopicSlug(stock.topicSlug), stock);
 });
 
 test("quotes are only fetched in the session, by Beijing time", () => {

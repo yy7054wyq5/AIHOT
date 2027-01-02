@@ -6,11 +6,12 @@ import { SITE } from "@aihot/site";
 import { RingMark, Wordmark } from "@aihot/site/brand/Logo.tsx";
 import { useHydrated } from "../../lib/hydration";
 import { getReadIds, setChangelogSeen, useChangelogSeen } from "../../lib/local-state";
-import { activeSidebarItem, rail, railIsActive, sidebar, type NavItem } from "./nav";
+import { activeSidebarItem, navigationGroupIsActive, rail, railIsActive, sidebar, tabForPath, type NavItem } from "./nav";
 import { useScreen } from "./screens";
 import { MoreMenu } from "./MoreMenu";
 import { Filings } from "./Filings";
 import { IconGithub } from "../icons";
+import { NavigationGroup } from "./NavigationGroup";
 import { Link } from "../../lib/link";
 import { pagePath, useLocale, useT } from "../../lib/i18n";
 
@@ -60,6 +61,8 @@ function Rail({ dot }: { dot: boolean }) {
   const locale = useLocale();
   const t = useT();
   const { tab: screenTab, home } = useScreen();
+  const items = rail(locale);
+  const activeTab = screenTab ?? tabForPath(items, pathname)?.key ?? home;
   const [railRef, railOverscroll] = useContainedScroll<HTMLElement>();
   return (
     <aside ref={railRef} className={`scrollbar-thin sticky top-0 z-30 hidden h-dvh w-16 shrink-0 flex-col items-center border-r border-line bg-sidebar px-1.5 pb-[max(14px,env(safe-area-inset-bottom))] pt-5 lg:flex wide:hidden short:overflow-y-auto short:pt-3 ${railOverscroll}`}>
@@ -67,8 +70,9 @@ function Rail({ dot }: { dot: boolean }) {
         <RingMark className="size-7" />
       </Link>
       <nav className="flex w-full flex-col gap-1" aria-label={t("主导航", "Main")}>
-        {rail(locale).map((tab) => {
-          const on = railIsActive(tab, pathname, screenTab ?? home);
+        {items.map((tab) => {
+          const on = railIsActive(tab, pathname, activeTab);
+          if (tab.group) return <NavigationGroup key={tab.key} group={tab.group} variant="rail" active={on} />;
           const Icon = tab.icon;
           return (
             <IntentLink
@@ -97,6 +101,11 @@ export function Sidebar({ changelogVersion }: { changelogVersion: string | null 
   const pathname = pagePath(useLocation().pathname);
   const locale = useLocale();
   const t = useT();
+  const sections = sidebar(locale);
+  const lit = activeSidebarItem(sections.flatMap((section) => [
+    ...section.items,
+    ...(section.groups ?? []).flatMap((group) => group.items),
+  ]), pathname);
   const [columnRef, columnOverscroll] = useContainedScroll<HTMLElement>();
   const [navRef, navOverscroll] = useContainedScroll<HTMLElement>();
   const footRef = useRef<HTMLDivElement>(null);
@@ -111,9 +120,8 @@ export function Sidebar({ changelogVersion }: { changelogVersion: string | null 
           <Wordmark size={26} />
         </Link>
         <nav ref={navRef} className={`scrollbar-thin -mx-1 flex-1 overflow-y-auto px-1 short:flex-none short:overflow-visible ${navOverscroll}`} aria-label={t("主导航", "Main")}>
-          {sidebar(locale).map((section) => {
-            // Only the most specific entry of a section is lit, so a detail page does not light the list above it too.
-            const lit = activeSidebarItem(section.items, pathname);
+          {sections.map((section) => {
+            // Only the most specific entry is lit, even when a module adds it in another section.
             return (
               <div key={section.key}>
                 {section.title ? (
@@ -124,6 +132,9 @@ export function Sidebar({ changelogVersion }: { changelogVersion: string | null 
                 <div className="flex flex-col gap-1">
                   {section.items.map((item) => (
                     <SideLink key={item.to} item={item} dot={dot} active={item.to === lit?.to} />
+                  ))}
+                  {section.groups?.map((group) => (
+                    <NavigationGroup key={group.key} group={group} variant="sidebar" active={navigationGroupIsActive(group, pathname)} />
                   ))}
                 </div>
               </div>

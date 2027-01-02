@@ -15,7 +15,6 @@ import { classifyAnnouncement, eventMove, eventOutcomes } from "./lib/stats.ts";
 import { markAnnouncementSeen, pruneAnnouncements, readEvents, readQuotes, saveQuotes, seenAnnouncements } from "./lib/store.ts";
 import { BENCHMARK, fetchDaily, readRecentDaily, saveDaily } from "./lib/daily.ts";
 import { CHIP_LOOKBACK, chipDistribution } from "./lib/chips.ts";
-import { recentAnnouncementHistory } from "./lib/history.ts";
 import { stockByTopicSlug, WATCHLIST } from "./lib/watchlist.ts";
 
 /** 公告一天里任何时候都会出（盘后尤其多），整个白天都看。 */
@@ -160,12 +159,6 @@ export default defineServerModule({
       reply.header("Cache-Control", "public, max-age=60");
       return body;
     });
-    // 公告旁边的“同类公告之后 5 天平均涨跌”：算一次缓存五分钟，页面跟着行情一起读。
-    app.get("/api/site/watchlist/announcements", async (_req, reply) => {
-      const body = await recentAnnouncementHistory();
-      reply.header("Cache-Control", "public, max-age=60");
-      return body;
-    });
   },
   agent: {
     abilities: [{
@@ -226,7 +219,7 @@ export default defineServerModule({
         const bars = data.bars?.[stock.code] ?? [];
         const chips = data.chips?.[stock.code] ?? null;
         const benchmark = data.benchmark ?? [];
-        // 事件后 5 天相对沪深300 的表现，和看板底部的同类统计同一个口径；日线不够 5 天时没有。
+        // 主题页 K 线标注事件后 5 天相对沪深300 的表现；日线不够 5 天时没有。
         const withFiveDay = (marker: ChartMarker): ChartMarker => {
           const outcome = eventOutcomes(bars, benchmark, marker.date);
           const ret = outcome?.ret[5] ?? null;

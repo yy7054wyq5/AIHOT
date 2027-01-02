@@ -12,8 +12,9 @@ import * as cheerio from "cheerio";
 import type { SiteItemDetail, StoryDetail } from "@aihot/contracts/site";
 import { beijingDate } from "@aihot/contracts/time";
 import { ENGLISH } from "@aihot/contracts/english";
-import { ITEM_COPY, withSubject } from "@aihot/site";
+import { ITEM_COPY, NAV, withSubject } from "@aihot/site";
 import { fakeApi, FIXTURE_AT, itemDetail, startWebServer, type WebServer } from "../apps/web/tests/web-server.ts";
+import { WATCHLIST } from "../modules/watchlist/lib/watchlist.ts";
 
 const agent = { slug: "agent", name: "Agent 智能体" };
 const items: SiteItemDetail[] = [
@@ -38,6 +39,17 @@ const stories = [story("links-this-year", recent), story("links-last-year", "202
 let web: WebServer;
 before(async () => {
   web = await startWebServer(fakeApi((url) => {
+    if (url.pathname === "/api/site/topics") return { groups: [], topics: [] };
+    if (url.pathname === "/api/site/topics/longyuan-power") {
+      return {
+        topic: { slug: "longyuan-power", name: "龙源电力", group: "company", groupName: "公司", definition: "Fixture", brand: null, total: 0, recent: 0, poolTotal: 0, indexable: false, latest: null },
+        modules: {},
+        items: [],
+        page: 1,
+        pageCount: 1,
+        pageSize: 20,
+      };
+    }
     if (url.pathname === "/api/site/pool") {
       return {
         filters: { channel: "all", category: null, tag: null, q: null, tab: "time" },
@@ -111,6 +123,24 @@ test("a tag that is a topic's own leads to the topic page, and not beside that t
   assert.equal(pool('a[href="/topics/openai"]').text(), "#OpenAI");
   assert.equal(pool(`a[href="/all?tag=${encodeURIComponent("框架")}"]`).attr("rel"), "nofollow");
   assert.equal(pool('a[href="/all?category=ai-models"]').first().attr("rel"), "nofollow");
+});
+
+test("watchlist topics stay inside the collapsed Topics navigation group", async () => {
+  const topicsHidden = NAV.hidden.includes("/topics");
+  const hrefs = WATCHLIST.map((stock) => `/topics/${stock.topicSlug}`);
+  const home = await page("/more");
+  const groups = home("button[aria-label='主题']");
+  assert.equal(groups.length, topicsHidden ? 0 : 4, "sidebar, rail, phone bar and 我的 share the visibility setting");
+  assert.ok(groups.toArray().every((el) => home(el).attr("aria-expanded") === "false"), "all groups start collapsed");
+  assert.equal(home("a").toArray().filter((el) => hrefs.includes(home(el).attr("href") ?? "")).length, 0, "stocks are not direct navigation links");
+  assert.equal(home("a[href='/topics']").length, 0, "the directory link is inside the collapsed group");
+  assert.equal(home("a[href='/watchlist']").length, 0);
+
+  const topic = await page("/topics/longyuan-power");
+  const backTo = topicsHidden ? "/featured" : "/topics";
+  assert.ok(topic(`a[href='${backTo}']`).toArray().some((el) => topic(el).text().includes(topicsHidden ? "返回精选" : "返回全部主题")));
+  assert.equal(topic("button[aria-label='主题'][aria-current='page']").length, topicsHidden ? 0 : 3, "theme navigation is active on stock details");
+  assert.equal((await page("/topics"))("h1").length, 1, "the topic directory remains directly accessible");
 });
 
 test("an article in an indexable event visibly links to the event page even without other facts; a single-report event does not", async () => {

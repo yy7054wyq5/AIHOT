@@ -10,7 +10,7 @@
 - **一起改的名字**：改 `SITE.name` 时顺手把 `SITE.organization.name`（给搜索引擎看的结构化数据）一起改掉；`SITE.crawlerName` 写自己的抓取标识，别冒用别人的站名。
 - **上线或有人接入后不要再改的标识**：`SITE.mcpPrefix`（MCP 工具名前缀）、`PUBLIC_CATEGORIES`（公开接口与订阅源的类别合并和改名）、`ABOUT.termsAnchor`（外部写死过的锚点）；`SITE.interfaceVersion` 只升不降，改了已有公开字段或含义时升主版本。
 - **出刊时间写整点或半点**：`EDITION_TIMES`（北京时间 `HH:mm`）由每半小时一次的排程检查，日报窗口、缺期告警和各处时间文案都读它。
-- **导航隐藏的范围**：`NAV.hidden` 目前只开放 `"/hot"` 和 `"/topics"`（一并处理侧栏、底栏、“我的”页、返回链接、面包屑，以及隐藏 `"/hot"` 时的首页热点条和事件页名次；直接打开地址仍能访问）。
+- **导航隐藏的范围**：`NAV.hidden` 目前只开放 `"/hot"` 和 `"/topics"`（隐藏 `"/topics"` 会一并隐藏“主题”折叠组及其个股和“全部主题”入口；隐藏 `"/hot"` 时还会隐藏首页热点条和事件页名次。直接打开地址仍能访问）。
 - **限流说明与实际一致**：前面的反向代理真的按 IP 限流了，再填 `ACCESS.ratePerMinute`。
 
 ## 2. 分类、标签和主题：`industry/taxonomy.ts`、`industry/topics.json`
@@ -110,7 +110,7 @@
 | 自选股清单：代码、行情 secid、巨潮公告参数、公告信源、主题页 slug | `modules/watchlist/lib/watchlist.ts` |
 | 每五分钟抓一次巨潮公告，程序性附件挡掉，新公告走外部推送入口进精选 | `server.ts` 的 `watchlist.announcements` |
 | 交易时段（周一到周五 9:15–11:35、12:55–15:05）每五分钟抓一次东方财富的公开行情 | `server.ts` 的 `watchlist.quotes`，时段判断在 `lib/quotes.ts` |
-| 看板 `/watchlist`、自选股主题页上的行情块与 K 线 | `modules/watchlist/web/` |
+| 自选股主题页上的行情块与 K 线，以及“主题”折叠导航（个股和“全部主题”） | `modules/watchlist/web/` |
 | 给 Agent 的行情：`/api/v1/agent/watchlist` 和 MCP 工具 `get_watchlist_quotes` | `server.ts` 的 `agent` |
 | DeepSeek 搜索补信源：每天 8:15、12:15、16:15、20:15 按 6 只自选股和 6 个主题词搜最近 48 小时的网页，推进 `ext-deepseek-search` 信源（T2），走预筛和精选 | `lib/search.ts`、`server.ts` 的 `watchlist.search` |
 
@@ -121,11 +121,11 @@ node --env-file=.env modules/watchlist/scripts/announcements-history.ts --days 1
 node --env-file=.env modules/watchlist/scripts/signals.ts --refresh                   # 抓日线（腾讯 K 线，前复权）再统计
 ```
 
-这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。看板 `/watchlist` 底部也用了同一套统计：每条最近公告后面标一句“同类公告 n 次，5 天后平均 ±x%，胜率 y%”，样本不够就写“样本不足”。
+这是研究工具，不是买卖信号：它只说“历史上这类公告之后平均怎样”，不说现在该买还是该卖。日线在收盘后由 `watchlist.daily` 每天 15:35 自动更新。
 
 搜索用 `.env` 里的 `DEEPSEEK_API_KEY`（和 DeepSeek 模型共用），按请求计费，和模型共用 `deepseek` 的预算上限；没配 key 时这一步跳过。换自选股时查询词跟着 `lib/watchlist.ts` 的清单走。
 
-换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用，只是看板上没有“主题页”链接）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
+换自选股时三处一起改：`lib/watchlist.ts` 的清单；`industry/sources.json` 里给每只股票一个 `external` 信源（id 和 `sourceId` 对上，`participation_mode` 用 `editorial`）；`industry/topics.json` 里给它一个主题页（`topicSlug` 对上，没有也能用）。行情 secid 的前缀 `0` 是深市、`1` 是沪市；巨潮的 `orgId` 从巨潮的搜索页里取。
 
 公告的正文是 PDF：worker 能跑 `python3 -c "import pypdf"` 就把文字一起推给精选，读不出来就只推标题，评分照样能过。行情来自公开接口，可能延迟，页面上写了“不构成投资建议”；休市时不动快照，显示上一个交易日的收盘价。
 

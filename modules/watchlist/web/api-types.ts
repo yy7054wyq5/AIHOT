@@ -1,4 +1,4 @@
-// 行情快照对外的样子：接口、主题页的行情块和看板共用一份，时间统一成 ISO 字符串。
+// 行情快照对外的样子：接口和主题页的行情块共用一份，时间统一成 ISO 字符串。
 // 纯类型，不带任何依赖：api、worker 和网页三边都要编译它。
 export interface WatchlistQuoteView {
   code: string;
@@ -26,36 +26,6 @@ export interface WatchlistQuotesResponse {
   quotes: WatchlistQuoteView[];
   /** 最新一份快照的时间（ISO）；还没有行情时是 null。 */
   updatedAt: string | null;
-}
-
-/** 公告的粗分类，和 lib/stats.ts 的 EventKind 一致。 */
-export type AnnouncementKind = "业绩" | "订单中标" | "股权激励" | "回购注销" | "回购增持" | "风险" | "停复牌" | "其他";
-
-export interface HistorySummary {
-  n: number;
-  mean: number;
-  winRate: number;
-  worst: number;
-  best: number;
-}
-
-/** 同类公告之后的表现；样本不足时为 null。 */
-export interface HistoryNote {
-  stats: HistorySummary | null;
-  scope: "same" | "cohort" | null;
-}
-
-export interface AnnouncementWithHistory {
-  id: string;
-  title: string;
-  publishedAt: string;
-  kind: AnnouncementKind;
-  note: HistoryNote;
-}
-
-export interface WatchlistAnnouncementsResponse {
-  stocks: Array<{ code: string; name: string; announcements: AnnouncementWithHistory[] }>;
-  generatedAt: string;
 }
 
 /** K 线用的一根日线（前复权）。 */

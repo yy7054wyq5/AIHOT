@@ -6,7 +6,8 @@ import type { Route } from "./+types/more";
 import type { loader as rootLoader } from "../root";
 import { useChangelogDot } from "../components/shell/Sidebar";
 import { PhoneBar } from "../components/shell/PhoneBar";
-import { topicsInNav } from "../components/shell/nav";
+import { navigationGroups } from "../components/shell/nav";
+import { NavigationGroup } from "../components/shell/NavigationGroup";
 import type { Screen } from "../components/shell/screens";
 import { edgeTtl } from "../lib/api.server";
 import { useHydrated } from "../lib/hydration";
@@ -17,7 +18,7 @@ import { FontSelect } from "../components/shell/FontSelect";
 import { ThemeSwitch } from "../components/shell/ThemeSwitch";
 import { LanguageSwitch } from "../components/shell/LanguageSwitch";
 import { Filings } from "../components/shell/Filings";
-import { IconBookmark, IconChevronRight, IconGlobe, IconGrid, IconHeart, IconMessage, IconMoon, IconPlug, IconSparkles } from "../components/icons";
+import { IconBookmark, IconChevronRight, IconGlobe, IconHeart, IconMessage, IconMoon, IconPlug, IconSparkles } from "../components/icons";
 import { Link } from "../lib/link";
 import { feedPath, hasEnglish, L, localeOf, translator, useLocale, useT, type Locale, type Text } from "../lib/i18n";
 
@@ -48,7 +49,6 @@ const agentWays = () => [...webModules().flatMap((m) => m.agentWays ?? []), "MCP
 /** The modules' tools first, then the engine's. */
 const tools = (): Row[] => [
   ...webModules().flatMap((m) => m.tools ?? []),
-  ...(topicsInNav ? [{ to: "/topics", label: L("主题", "Topics"), icon: <IconGrid size={20} /> }] : []),
   { to: "/agent", label: L("Agent 接入", "For Agents"), icon: <IconPlug size={20} />, detail: agentWays().slice(0, 3).join(" · ") },
 ];
 
@@ -120,6 +120,11 @@ export default function MorePage() {
           )}
         </Group>
         <Group title={t("工具", "Tools")}>
+          {navigationGroups(locale).map((group) => (
+            <li key={group.key}>
+              <NavigationGroup group={group} variant="more" />
+            </li>
+          ))}
           {tools().map((r) => (
             <RowLink key={r.to} row={r} />
           ))}

@@ -7,7 +7,7 @@
 // renders them like any import.
 import type { ComponentType, ReactNode } from "react";
 import type { TopicSummary } from "@aihot/contracts/site";
-import type { NavItem, Tab } from "./components/shell/nav";
+import type { NavItem, NavigationGroup, Tab } from "./components/shell/nav";
 import type { Text } from "./lib/i18n";
 
 export type Part<T> = () => Promise<{ default: T }>;
@@ -116,6 +116,8 @@ export interface WebModule {
   signedInEmail?: () => string | null;
   /** Desktop sidebar: entries in a section between the engine's 内容 and its last one (关于, 更新日志…); modules sharing sectionKey (or section title) share it. */
   sidebar?: { sectionKey?: string; section: Text; items: NavItem[] };
+  /** Expandable navigation groups supplied by a module; the root's NAV.hidden setting hides the whole group. */
+  navigationGroups?: NavigationGroup[];
   /** Phone tab bar: tabs before 我的. */
   tabs?: Tab[];
   /** The 我的 page: rows ahead of the engine's tools. */

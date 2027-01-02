@@ -5,7 +5,7 @@ import { NAV, SITE, subjectAfter, withSubject } from "@aihot/site";
 import { webModules } from "../../site-modules";
 import { L, hasEnglish, type Locale, type Phrase, type Text } from "../../lib/i18n";
 import {
-  IconBolt, IconBookmark, IconDoc, IconFlame, IconGrid, IconHeart, IconList, IconMessage, IconPlug, IconSparkles, IconUser,
+  IconBolt, IconBookmark, IconDoc, IconFlame, IconHeart, IconList, IconMessage, IconPlug, IconSparkles, IconUser,
 } from "../icons";
 
 export interface NavItem {
@@ -20,8 +20,18 @@ export interface NavItem {
   changelog?: boolean;
 }
 
+/** A module's expandable navigation group. */
+export interface NavigationGroup {
+  key: string;
+  /** The page hidden in NAV.hidden also hides this entire group. */
+  to: string;
+  label: Text;
+  icon: (p: { size?: number }) => ReactNode;
+  items: NavItem[];
+}
+
 /** A sidebar section; one without a title sits apart by a line (the last one: "更多" there would name the 更多 menu below it). */
-interface Section { key: string; title?: Text; items: NavItem[] }
+interface Section { key: string; title?: Text; items: NavItem[]; groups?: NavigationGroup[] }
 
 const SECTIONS: Section[] = [
   {
@@ -32,7 +42,6 @@ const SECTIONS: Section[] = [
       { to: "/all", label: L(subjectAfter("全部", "动态"), `All ${SITE.subject} News`), icon: IconList },
       { to: "/hot", label: L("热点榜", "Trending"), icon: IconFlame },
       { to: "/daily", label: L(withSubject("日报"), `${SITE.subject} Daily`), icon: IconDoc, covers: ["/weekly", "/monthly"] },
-      { to: "/topics", label: L("主题", "Topics"), icon: IconGrid },
       { to: "/starred", label: L("收藏", "Saved"), icon: IconBookmark },
     ],
   },
@@ -58,9 +67,21 @@ const chinese = (text: Text) => (typeof text === "string" ? text : text.zh);
 /** Whether the navigation of a page in this language leads to `to`: an English page only to English editions. */
 const inLanguage = (to: string, locale: Locale) => locale === "zh" || hasEnglish(to);
 
+/** Navigation groups supplied by modules; hiding their root hides their parent and every child. */
+export function navigationGroups(locale: Locale): NavigationGroup[] {
+  return webModules().flatMap((module) => module.navigationGroups ?? [])
+    .filter((group) => inNav(group.to) && inLanguage(group.to, locale))
+    .map((group) => ({ ...group, items: group.items.filter((item) => inLanguage(item.to, locale)) }))
+    .filter((group) => group.items.length > 0);
+}
+
+export function navigationGroupIsActive(group: NavigationGroup, pathname: string): boolean {
+  return activeSidebarItem(group.items, pathname) !== null;
+}
+
 const UP = {
   "/hot": { name: L("热点榜", "Trending"), back: L("热点", "Trending"), tab: "hot" },
-  "/topics": { name: L("主题", "Topics"), back: L("全部主题", "All topics"), tab: "me" },
+  "/topics": { name: L("主题", "Topics"), back: L("全部主题", "All topics"), tab: "topics" },
 } as const;
 
 /**
@@ -82,6 +103,7 @@ export function sidebar(locale: Locale): Section[] {
   const [content, ...rest] = SECTIONS;
   const more = rest.pop()!;
   const sections = [content!, ...rest].map((s) => ({ ...s, items: shown(s.items) }));
+  sections.splice(1, 0, ...navigationGroups(locale).map((group) => ({ key: group.key, items: [], groups: [group] })));
   for (const m of webModules()) {
     if (!m.sidebar) continue;
     const items = shown(m.sidebar.items);
@@ -131,9 +153,20 @@ export interface Tab {
   to: string;
   label: Text;
   icon: (p: { size?: number }) => ReactNode;
+  /** A module-supplied expandable navigation group instead of a direct link. */
+  group?: NavigationGroup;
   /** As NavItem.covers. */
   covers?: string[];
   changelog?: boolean;
+}
+
+/** The most specific tab whose page contains this path. */
+export function tabForPath(items: readonly Tab[], pathname: string): Tab | null {
+  let lit: Tab | null = null;
+  for (const item of items) {
+    if (sidebarIsActive({ to: item.to, covers: item.covers }, pathname) && (!lit || item.to.length > lit.to.length)) lit = item;
+  }
+  return lit;
 }
 
 const ENGINE_TABS: Tab[] = [
@@ -146,7 +179,14 @@ const ENGINE_TABS: Tab[] = [
 /** The tab bar: the engine's, the modules' before 我的. */
 export function tabs(locale: Locale): Tab[] {
   const modules = webModules().flatMap((m) => m.tabs ?? []).filter((t) => inLanguage(t.to, locale));
-  return [...ENGINE_TABS.slice(0, -1).filter((t) => inNav(t.to)), ...modules, ENGINE_TABS.at(-1)!];
+  const groups = navigationGroups(locale).map((group) => ({
+    key: group.key,
+    to: group.to,
+    label: group.label,
+    icon: group.icon,
+    group,
+  }));
+  return [...ENGINE_TABS.slice(0, -1).filter((t) => inNav(t.to)), ...modules, ...groups, ENGINE_TABS.at(-1)!];
 }
 
 /**
@@ -162,6 +202,7 @@ export function rail(locale: Locale): Tab[] {
 
 /** A rail entry is lit on its pages; 我的 also on the pages that sit under it on phones. */
 export function railIsActive(tab: Tab, pathname: string, screenTab: TabKey | undefined): boolean {
+  if (tab.group) return navigationGroupIsActive(tab.group, pathname);
   if (tab.key === "me") return pathname === tab.to || screenTab === "me";
   return sidebarIsActive({ to: tab.to, end: tab.to === "/" || tab.key === "featured", covers: tab.covers }, pathname);
 }
